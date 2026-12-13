@@ -1,0 +1,8 @@
+/ https://openurain.com/products/zibblu 301
+/index.html https://openurain.com/products/zibblu 301
+/sitemap.xml https://openurain.com/sitemap.xml 301
+/favicon.ico https://openurain.com/brand/zibblu.png 301
+/images/zibblu.png https://openurain.com/brand/zibblu.png 301
+/images/zibblu-private.webp https://openurain.com/images/zibblu-private.webp 301
+/images/zibblu-chat.webp https://openurain.com/images/zibblu-chat.webp 301
+/images/showcase/* https://openurain.com/images/showcase/:splat 301

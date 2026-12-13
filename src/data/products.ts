@@ -1,119 +1,112 @@
-import { productsPath } from './site';
-
-export type FeatureIconName = 'server' | 'privacy' | 'chat' | 'files' | 'ai' | 'lan';
+import { productsPath, site } from './site';
 
 export interface Product {
   id: string;
   name: string;
   tagline: string;
   summary: string;
-  description: string;
-  platform: string;
-  version: string;
   icon: string;
   artwork: { src: string; width: number; height: number; alt: string; caption: string };
-  secondaryArtwork?: {
-    compact: { src: string; width: number; height: number; alt: string };
-    privateLan: { src: string; width: number; height: number; alt: string };
-    signIn: { src: string; width: number; height: number; alt: string };
+  features: { id: string; title: string; description: string; link?: { label: string; href: string } }[];
+  release?: {
+    version: string;
+    url: string;
+    checksum: string;
+    downloads: { platform: string; note: string; href: string }[];
   };
-  highlights: readonly string[];
-  repository: string;
-  website?: string;
-  downloadUrl?: string;
-  checksumUrl?: string;
-  releaseUrl?: string;
-  featureGroups: readonly {
-    title: string;
-    subtitle: string;
-    features: readonly { icon: FeatureIconName; title: string; description: string }[];
-  }[];
 }
 
-export const products = [
+const repo = `${site.github}/Zibblu`;
+const version = '0.1.15';
+const assets = `${repo}/releases/download/v${version}`;
+
+export const products: Product[] = [
   {
     id: 'zibblu',
     name: 'Zibblu',
-    tagline: 'Chat freely. Share privately.',
-    summary: 'Windows messaging with local-first history, resumable files, and AI requests you approve.',
-    description: 'Host ordinary chats on a server your organization controls. Open a separate encrypted LAN session for private text.',
-    platform: 'Windows 10 / 11 · x64',
-    version: 'v0.1.10',
+    tagline: 'Messaging and file sharing',
+    summary: 'Keep your chat history on your device. Share files across a team, or start a private text chat on the same local network.',
     icon: '/brand/zibblu.png',
     artwork: {
-      src: '/images/showcase/02-desktop-chat.png',
-      width: 1186,
-      height: 786,
-      alt: 'Zibblu Windows desktop client showing the conversation list and a chat with rich text',
-      caption: 'Zibblu for Windows · Desktop conversation',
+      src: '/images/showcase/zibblu.png',
+      width: 1180,
+      height: 766,
+      alt: 'Zibblu on Windows with a conversation list, a shared itinerary and the message composer',
+      caption: 'Windows · Sample conversation',
     },
-    secondaryArtwork: {
-      compact: {
-        src: '/images/showcase/04-compact-chat.png',
-        width: 462,
-        height: 787,
-        alt: 'Zibblu compact desktop window showing rich Markdown and explicit AI context selection',
-      },
-      privateLan: {
-        src: '/images/showcase/03-private-lan.png',
-        width: 462,
-        height: 786,
-        alt: 'Zibblu dark Private LAN mode while discovering devices on a local network',
-      },
-      signIn: {
-        src: '/images/showcase/01-sign-in.png',
-        width: 1185,
-        height: 784,
-        alt: 'Zibblu Windows sign-in and account selection screen',
-      },
-    },
-    highlights: ['Enterprise Self-Hosting', 'Private LAN Chat', 'Read-only AI'],
-    repository: 'https://github.com/openUrain/Zibblu',
-    website: 'https://zibblu.openurain.com/',
-    downloadUrl: 'https://download.openurain.com/zibblu/windows/v0.1.10/Zibblu_0.1.10_x64_Client_Setup.exe',
-    checksumUrl: 'https://download.openurain.com/zibblu/windows/v0.1.10/SHA256SUMS.txt',
-    releaseUrl: 'https://github.com/openUrain/Zibblu/releases/tag/v0.1.10',
-    featureGroups: [
+    features: [
       {
-        title: 'Where messages travel',
-        subtitle: 'Clear separation between server-routed work chats and direct local-network text.',
-        features: [
-          {
-            icon: 'server',
-            title: 'Enterprise Self-Hosting',
-            description: 'Deploy Zibblu Online with PostgreSQL on your infrastructure. Clients signed in to your HTTPS server use it for delivery without routing messages through the official Zibblu server. The hosting server can read online payloads. Ordinary chats have no end-to-end encryption.',
-          },
-          {
-            icon: 'privacy',
-            title: 'Private LAN Chat',
-            description: 'Participants opt in to a separate text session over an authenticated, encrypted connection on a reachable local network. There is no internet fallback or server relay. Zibblu clears the in-memory transcript when the session ends.',
-          },
-        ],
+        id: 'experience',
+        title: 'Your conversations, close at hand',
+        description: 'Read messages already delivered to this device, even when you’re offline. When a file transfer stops, resume it and verify the download. A new device won’t automatically inherit your full chat history.',
       },
       {
-        title: 'Everyday chat',
-        subtitle: 'Built for calm reading, dependable transfers, and explicit control over what leaves your machine.',
-        features: [
-          {
-            icon: 'chat',
-            title: 'Local-first history',
-            description: 'Received ordinary messages stay in SQLite on the device that received them. Review that history when an active session goes offline. New devices receive eligible pending deliveries and new messages.',
-          },
-          {
-            icon: 'files',
-            title: 'File sharing',
-            description: 'Send files and folders, find shared attachments, resume interrupted transfers and verify completed downloads. Online availability depends on your server’s policy.',
-          },
-          {
-            icon: 'ai',
-            title: 'Read-only AI',
-            description: 'Mention a configured assistant in an ordinary chat, then review the provider, selected messages, and optional text files for that request. Cloud AI has no access to private LAN chats.',
-          },
-        ],
+        id: 'private',
+        title: 'Private chats stay on the LAN',
+        description: 'Both people opt in to a separate, encrypted text session. Messages travel directly between devices. If the connection drops, there’s no server fallback. The session stays out of local history, search and cloud AI.',
+        link: { label: 'How privacy works', href: `${repo}/blob/main/docs/SECURITY.md` },
+      },
+      {
+        id: 'ai',
+        title: 'Choose what to share with AI',
+        description: 'Ask a configured assistant about an ordinary conversation. Review the provider and context before sending. Depending on the client and permissions, the assistant can search the current chat or use messages and text files you select.',
+      },
+      {
+        id: 'self-host',
+        title: 'Use your own server',
+        description: 'Run Zibblu Online with PostgreSQL on your infrastructure. The server handles ordinary messages and can read their contents. Ordinary chats are not end-to-end encrypted.',
+        link: { label: 'Self-hosting guide', href: `${repo}/blob/main/docs/ONLINE_DEPLOYMENT.md` },
+      },
+    ],
+    release: {
+      version: `v${version}`,
+      url: `${repo}/releases/tag/v${version}`,
+      checksum: `${assets}/SHA256SUMS`,
+      downloads: [
+        { platform: 'Windows', note: '10 / 11 · x64 · unsigned EXE', href: `${assets}/Zibblu_${version}_windows-x64_Setup.exe` },
+        { platform: 'Linux', note: 'Debian / Ubuntu · amd64 · DEB', href: `${assets}/Zibblu_${version}_linux-amd64.deb` },
+        { platform: 'Android', note: 'arm64-v8a · test-signed APK', href: `${assets}/Zibblu_${version}_android-arm64-v8a-debug.apk` },
+        { platform: 'iOS', note: '16.4+ · arm64 · unsigned test IPA, requires signing', href: `${assets}/Zibblu_${version}_ios-arm64-unsigned.ipa` },
+      ],
+    },
+  },
+  {
+    id: 'stratide',
+    name: 'Stratide',
+    tagline: 'Personal research and paper trading',
+    summary: 'Study A-share strategies and review simulated orders on a personal deployment. Paper-only simulation, with no broker connection or real money.',
+    icon: '/brand/stratide.png',
+    artwork: {
+      src: '/images/showcase/stratide.png',
+      width: 1440,
+      height: 900,
+      alt: 'Stratide Paper dashboard with a synthetic test balance, asset curve, positions and recent fills',
+      caption: 'Windows · Synthetic paper trading data',
+    },
+    features: [
+      {
+        id: 'research',
+        title: 'From a question to a strategy',
+        description: 'Review research reports, historical replays and gaps in the data before deciding which strategy to test. Research results can’t place orders or activate a strategy on their own.',
+      },
+      {
+        id: 'paper',
+        title: 'Follow each simulated order',
+        description: 'Compare orders with fills and inspect the daily ledger. Track cash, holdings, fees and drawdown separately. Historical replays and forward observations are distinct from simulated fills.',
+      },
+      {
+        id: 'risk',
+        title: 'Check risk before execution',
+        description: 'The risk engine checks orders before they reach the paper ledger. Missing evidence can block a trade. A missing valuation leaves a gap in the chart.',
+      },
+      {
+        id: 'deployment',
+        title: 'One personal workspace',
+        description: 'The Windows workstation runs locally. In the personal cloud architecture, a Linux host runs the simulation and owns the ledger. The Windows remote terminal connects to that host. Remote access is for isolated testing and is not included in the local installer. There is no public hosted sign-up.',
       },
     ],
   },
-] satisfies readonly Product[];
+];
 
 export function productPath(id: string) {
   return `${productsPath}/${id}`;

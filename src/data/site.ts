@@ -1,8 +1,7 @@
 export const site = {
   name: 'openUrain',
   tagline: 'Building software for real needs.',
-  mission: 'Tools for everyday work, shaped by the people who use them.',
-  description: 'openUrain builds tools for everyday work. Meet Zibblu, our Windows app for messaging, file sharing, and encrypted local chats.',
+  description: 'Discover Zibblu for conversations and file sharing, and Stratide for personal strategy research and paper trading.',
   github: 'https://github.com/openUrain',
 } as const;
 
