@@ -6,17 +6,29 @@ interface Props {
   detail?: boolean;
 }
 const { artwork, priority, detail } = Astro.props;
-const { src, alt, width, height, caption } = artwork;
+const { src, alt, width, height, caption, compact } = artwork;
 ---
 <figure>
-  {detail ? (
-    <>
-      <a class="enlarge" href={src} aria-label={`View full size. ${alt}`}>
-        <img {src} {alt} {width} {height} fetchpriority="high" />
+  <picture>
+    {detail && (
+      <source media="(max-width: 44rem)" srcset={compact.src} width={compact.width} height={compact.height} />
+    )}
+    <img
+      {src} {alt} {width} {height}
+      loading={detail || priority ? 'eager' : 'lazy'}
+      fetchpriority={detail ? 'high' : 'auto'}
+      decoding="async"
+    />
+  </picture>
+  <figcaption>
+    {caption}
+    {detail && (
+      <a class="enlarge" href={src} aria-label="Full size desktop screenshot">
+        Full size
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M6 2H2v4m8-4h4v4M2 10v4h4m8-4v4h-4" />
+        </svg>
       </a>
-    </>
-  ) : (
-    <img {src} {width} {height} alt={alt} loading={priority ? 'eager' : 'lazy'} decoding="async" />
-  )}
-  <figcaption>{caption}</figcaption>
+    )}
+  </figcaption>
 </figure>

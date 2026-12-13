@@ -35,7 +35,7 @@ Astro 将品牌首页 `/`、产品目录 `/products`、产品详情 `/products/z
 
 ## Zibblu 旧链接迁移
 
-主站产品页为 [openurain.com/products/zibblu](https://openurain.com/products/zibblu)。保留旧 Pages 项目 `zibblu-site` 的输出目录 `sites/zibblu/public`。其中的 [301 规则](sites/zibblu/public/_redirects) 只用于原子域名，切勿复制到主站。旧站仅有一个内容页。根路径与 `/index.html` 指向产品页，旧图片与 sitemap 分别指向主站资源。
+主站产品页为 [openurain.com/products/zibblu](https://openurain.com/products/zibblu)。保留旧 Pages 项目 `zibblu-site` 的输出目录 `sites/zibblu/public`。其中的 [301 规则](sites/zibblu/public/_redirects) 仅用于 Zibblu 旧子域名，切勿复制到主站。旧站仅有一个内容页。根路径与 `/index.html` 指向产品页，旧图片与 sitemap 分别指向主站资源。
 
 1. 合并前核对两个项目的自动构建顺序。先在主站预览验证下载、校验文件与 `#experience`、`#private`、`#ai`、`#self-host`、`#download`。记录两站最后一次正常部署。
 2. 待 Owner 批准且主站就绪后，旧站仍以 `sites/zibblu` 为根、`public` 为输出，仅发布静态跳转。核查无 Pages Functions 接管对应路径，参见 [Pages 重定向规则](https://developers.cloudflare.com/pages/configuration/redirects/)。
@@ -44,6 +44,6 @@ Astro 将品牌首页 `/`、产品目录 `/products`、产品详情 `/products/z
 ## 品牌与产品资料
 
 - 官网标志和字标裁自组织的[原始 Logo](https://github.com/openUrain/.github/blob/main/profile/openUrain.png)。组织介绍见 [GitHub 组织首页](https://github.com/openUrain)。
-- Zibblu 使用其[桌面应用图标](https://github.com/openUrain/Zibblu/blob/main/apps/desktop/src-tauri/icons/icon.png)，功能描述依据[项目 README](https://github.com/openUrain/Zibblu#readme)和[安全说明](https://github.com/openUrain/Zibblu/blob/main/docs/SECURITY.md)。展示图来自 [v0.1.15 对应桌面前端](https://github.com/openUrain/Zibblu/tree/fdc5ee0/apps/desktop)，在 Windows Edge 以合成对话渲染。旧 showcase 原图仅供兼容。更新版本时对照 [Releases](https://github.com/openUrain/Zibblu/releases) 核实每个文件名、签名状态和校验文件。
-- Stratide 展示图由 Windows Dashboard 的隔离模拟数据渲染，不代表投资表现。个人部署暂无公开托管注册入口。
+- Zibblu 使用其[桌面应用图标](https://github.com/openUrain/Zibblu/blob/main/apps/desktop/src-tauri/icons/icon.png)，功能描述依据[项目 README](https://github.com/openUrain/Zibblu#readme)和[安全说明](https://github.com/openUrain/Zibblu/blob/main/docs/SECURITY.md)。展示图来自 [v0.1.15 对应桌面前端](https://github.com/openUrain/Zibblu/tree/fdc5ee0/apps/desktop)，在 Windows Edge 以合成对话渲染宽屏和紧凑两种布局。旧 showcase 原图仅供兼容。更新版本时对照 [Releases](https://github.com/openUrain/Zibblu/releases) 核实每个文件名、签名状态和校验文件。
+- Stratide 使用现有 Windows 应用图标。宽屏和紧凑展示图取自 Windows Dashboard 的隔离模拟环境，不代表投资表现。个人部署暂无公开托管注册入口。
 - 在 `src/data/products.ts` 添加产品，Astro 会生成目录、详情页和 sitemap 条目。产品配色定义在 `src/styles/site.css`。

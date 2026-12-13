@@ -6,7 +6,14 @@ export interface Product {
   tagline: string;
   summary: string;
   icon: string;
-  artwork: { src: string; width: number; height: number; alt: string; caption: string };
+  artwork: {
+    src: string;
+    width: number;
+    height: number;
+    compact: { src: string; width: number; height: number };
+    alt: string;
+    caption: string;
+  };
   features: { id: string; title: string; description: string; link?: { label: string; href: string } }[];
   release?: {
     version: string;
@@ -25,20 +32,21 @@ export const products: Product[] = [
     id: 'zibblu',
     name: 'Zibblu',
     tagline: 'Messaging and file sharing',
-    summary: 'Keep your chat history on your device. Share files across a team, or start a private text chat on the same local network.',
+    summary: 'Share files with your team, read saved messages offline or start a private chat on your local network.',
     icon: '/brand/zibblu.png',
     artwork: {
       src: '/images/showcase/zibblu.png',
       width: 1180,
       height: 766,
-      alt: 'Zibblu on Windows with a conversation list, a shared itinerary and the message composer',
+      compact: { src: '/images/showcase/zibblu-compact.png', width: 960, height: 1240 },
+      alt: 'Zibblu on Windows with a sample conversation, a shared itinerary and the message composer',
       caption: 'Windows · Sample conversation',
     },
     features: [
       {
         id: 'experience',
-        title: 'Your conversations, close at hand',
-        description: 'Read messages already delivered to this device, even when you’re offline. When a file transfer stops, resume it and verify the download. A new device won’t automatically inherit your full chat history.',
+        title: 'Chat history on your device',
+        description: 'Open messages you’ve received even when you’re offline. You can resume interrupted file transfers and verify downloads. A new device won’t automatically inherit your full chat history.',
       },
       {
         id: 'private',
@@ -74,20 +82,21 @@ export const products: Product[] = [
     id: 'stratide',
     name: 'Stratide',
     tagline: 'Personal research and paper trading',
-    summary: 'Study A-share strategies and review simulated orders on a personal deployment. Paper-only simulation, with no broker connection or real money.',
+    summary: 'Study A-share strategies on your own setup. Paper-only trading uses simulated funds and has no broker connection.',
     icon: '/brand/stratide.png',
     artwork: {
       src: '/images/showcase/stratide.png',
       width: 1440,
       height: 900,
-      alt: 'Stratide Paper dashboard with a synthetic test balance, asset curve, positions and recent fills',
-      caption: 'Windows · Synthetic paper trading data',
+      compact: { src: '/images/showcase/stratide-compact.png', width: 960, height: 1612 },
+      alt: 'Stratide dashboard showing a paper account balance and asset curve with synthetic data',
+      caption: 'Windows · Synthetic paper trades',
     },
     features: [
       {
         id: 'research',
-        title: 'From a question to a strategy',
-        description: 'Review research reports, historical replays and gaps in the data before deciding which strategy to test. Research results can’t place orders or activate a strategy on their own.',
+        title: 'Research a strategy',
+        description: 'Use research reports and historical replays to decide what to test. Check for gaps in the data. Research results can’t place orders or activate a strategy on their own.',
       },
       {
         id: 'paper',
@@ -101,8 +110,8 @@ export const products: Product[] = [
       },
       {
         id: 'deployment',
-        title: 'One personal workspace',
-        description: 'The Windows workstation runs locally. In the personal cloud architecture, a Linux host runs the simulation and owns the ledger. The Windows remote terminal connects to that host. Remote access is for isolated testing and is not included in the local installer. There is no public hosted sign-up.',
+        title: 'Personal deployment',
+        description: 'The Windows app runs locally. In a personal cloud deployment, a Linux host runs the simulation and keeps the ledger. The Windows remote terminal is limited to isolated testing. The local installer doesn’t include it, and there’s no public hosted sign-up.',
       },
     ],
   },
