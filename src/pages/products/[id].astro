@@ -17,7 +17,7 @@ const { id, name, summary, artwork, release } = product;
       <div class="container">
         <h1 id="hero-title"><img src={product.icon} width="72" height="72" alt="" />{name}</h1>
         <p>{summary}</p>
-        {release && <a class="action" href="#download">Get {name} <Arrow /></a>}
+        {release && <a class="action" href="#download">Download {name} <Arrow /></a>}
         <ProductArtwork {artwork} detail />
       </div>
     </section>
@@ -49,7 +49,7 @@ const { id, name, summary, artwork, release } = product;
                 </li>
               ))}
             </ul>
-            <p>Before installing, verify your file against the <a href={release.checksum}>SHA-256 checksums</a>.</p>
+            <p>Verify the <a href={release.checksum}>SHA-256 checksum</a> before installing.</p>
           </div>
         </section>
       )}

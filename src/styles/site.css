@@ -171,7 +171,8 @@ figcaption { margin-top: 1.35rem; font-size: .875rem; color: var(--body); }
 #download p { margin-top: 1.25rem; font-size: .95rem; }
 .about a, #download p a { text-decoration: underline; }
 .not-found { display: grid; align-items: center; padding-block: var(--space); }
-.not-found p { margin-block: 1.5rem; }
+.not-found p { margin-bottom: .75rem; }
+.not-found .action { margin-top: 1.5rem; }
 
 @media (max-width: 52rem) {
   .hero h1 { font-size: clamp(2rem, 4.9vw, 2.6rem); }
