@@ -51,7 +51,7 @@ export const products: Product[] = [
       {
         id: 'private',
         title: 'Private chats on your network',
-        description: 'Both people opt in on the same local network. Encrypted texts go directly between devices. If the link drops, the chat stops. Private messages stay out of history, search and cloud AI.',
+        description: 'Both people opt in on the same local network. Encrypted texts go directly between devices. Chats stop if the link drops. Messages stay out of history, search and cloud AI.',
         link: { label: 'How privacy works', href: `${repo}/blob/main/docs/SECURITY.md` },
       },
       {
@@ -82,7 +82,7 @@ export const products: Product[] = [
     id: 'stratide',
     name: 'Stratide',
     tagline: 'A-share research and paper trading',
-    summary: 'Paper trading for A-shares on your own system. Simulated funds only. No broker connection.',
+    summary: 'Paper trading for A-shares on your own PC or server. No real funds or broker connection.',
     icon: '/brand/stratide.png',
     artwork: {
       src: '/images/showcase/stratide.png',
@@ -101,7 +101,7 @@ export const products: Product[] = [
       {
         id: 'paper',
         title: 'Track simulated trades',
-        description: 'Match orders to fills. Check daily balances, holdings and fees. Replays and observations don’t count as fills.',
+        description: 'Compare orders with fills, then check daily balances, holdings and fees. Replays and observations don’t count as fills.',
       },
       {
         id: 'risk',
@@ -111,7 +111,7 @@ export const products: Product[] = [
       {
         id: 'deployment',
         title: 'Run it yourself',
-        description: 'Run the app on Windows, or run the simulation and ledger on your own Linux cloud server. There’s no hosted sign-up. The Windows remote terminal is for isolated tests only and isn’t in the installer.',
+        description: 'Run locally on Windows or keep the simulation and ledger on your own Linux cloud server. There’s no public sign-up. The Windows remote terminal is for isolated tests only and isn’t in the installer.',
       },
     ],
   },

@@ -1,4 +1,5 @@
 ---
+import Arrow from './Arrow.astro';
 import type { Product } from '../data/products';
 interface Props {
   artwork: Product['artwork'];
@@ -23,11 +24,8 @@ const { src, alt, width, height, caption, compact } = artwork;
   <figcaption>
     {caption}
     {detail && (
-      <a class="enlarge" href={src} aria-label="Full size desktop screenshot">
-        Full size
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-          <path d="M6 2H2v4m8-4h4v4M2 10v4h4m8-4v4h-4" />
-        </svg>
+      <a class="enlarge" href={src} target="_blank" rel="noopener" aria-label="Full size desktop screenshot (opens in a new tab)">
+        Full size <Arrow direction="diagonal" />
       </a>
     )}
   </figcaption>

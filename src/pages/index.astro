@@ -1,5 +1,4 @@
 ---
-import Arrow from '../components/Arrow.astro';
 import ProductPreview from '../components/ProductPreview.astro';
 import { products } from '../data/products';
 import { site } from '../data/site';
@@ -7,25 +6,38 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 ---
 <SiteLayout title={`${site.name} — ${site.tagline}`}>
   <main id="main-content" tabindex="-1">
-    <section class="container hero" aria-labelledby="hero-title">
-      <div>
-        <h1 id="hero-title">Building software <span>for real needs.</span></h1>
-        <p>Chat with your team in Zibblu. Test trading ideas with simulated funds in Stratide.</p>
-        <a class="action" href="#products">Explore products <Arrow direction="down" /></a>
+    <section class="container showcase" id="products" tabindex="-1" aria-labelledby="hero-title">
+      <h1 id="hero-title">Building software <span>for real needs.</span></h1>
+      {products.map((product, index) => (
+        <ProductPreview {product} priority={index === 0} compact />
+      ))}
+    </section>
+
+    <section class="about" id="about" tabindex="-1" aria-labelledby="about-title">
+      <div class="container">
+        <picture>
+          <source media="(max-width: 47rem)" srcset="/images/openurain-fold-small.webp" />
+          <img src="/images/openurain-fold.webp" width="1080" height="995" alt="" loading="lazy" />
+        </picture>
+        <div>
+          <h2 id="about-title">About openUrain</h2>
+          <p>We make software you can run on your own devices and servers.</p>
+        </div>
       </div>
-      <picture>
-        <source media="(max-width: 47rem)" srcset="/images/openurain-fold-small.webp" />
-        <img src="/images/openurain-fold.webp" width="1080" height="995" alt="" fetchpriority="high" />
-      </picture>
-    </section>
-
-    <section class="container product-pair" id="products" tabindex="-1" aria-label="Products">
-      {products.map(product => <ProductPreview product={product} compact />)}
-    </section>
-
-    <section class="container about" id="about" tabindex="-1" aria-labelledby="about-title">
-      <h2 id="about-title">About openUrain</h2>
-      <p>We make software you can run on your own devices and servers.</p>
     </section>
   </main>
 </SiteLayout>
+
+<script>
+  // Links work without scripting. On wide screens, keep the last preview in view.
+  const showcase = document.querySelector('.showcase')!;
+  const previews = showcase.querySelectorAll('.preview');
+  showcase.setAttribute('data-interactive', '');
+  for (const preview of previews) {
+    const select = () => {
+      for (const item of previews) item.toggleAttribute('data-selected', item === preview);
+    };
+    preview.addEventListener('focus', select);
+    preview.addEventListener('pointerenter', select);
+  }
+</script>

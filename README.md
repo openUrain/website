@@ -37,9 +37,12 @@ Astro 将品牌首页 `/`、产品目录 `/products`、产品详情 `/products/z
 
 主站产品页为 [openurain.com/products/zibblu](https://openurain.com/products/zibblu)。保留旧 Pages 项目 `zibblu-site` 的输出目录 `sites/zibblu/public`。其中的 [301 规则](sites/zibblu/public/_redirects) 仅用于 Zibblu 旧子域名，切勿复制到主站。旧站仅有一个内容页。根路径与 `/index.html` 指向产品页，旧图片与 sitemap 分别指向主站资源。
 
-1. 合并前核对两个项目的自动构建顺序。先在主站预览验证下载、校验文件与 `#experience`、`#private`、`#ai`、`#self-host`、`#download`。记录两站最后一次正常部署。
-2. 待 Owner 批准且主站就绪后，旧站仍以 `sites/zibblu` 为根、`public` 为输出，仅发布静态跳转。核查无 Pages Functions 接管对应路径，参见 [Pages 重定向规则](https://developers.cloudflare.com/pages/configuration/redirects/)。
-3. 用 `curl.exe -I https://zibblu.openurain.com/` 核对 301 和 Location，跟随一次跳转应得到 200。浏览器复测以上片段、旧 OG 图片与 sitemap。异常时先恢复旧站上一部署，保留主站兼容路由，已缓存的 301 可能继续生效。无需更改 DNS、API 或删除项目。
+两个 Pages 项目都跟随 `main`，构建完成顺序不可控。为避免旧站先发布永久跳转，按以下顺序迁移。
+
+1. **合并前，Owner 暂停旧站的自动生产部署**。在 `zibblu-site` 的 [Settings → Build → Branch control](https://developers.cloudflare.com/pages/configuration/branch-build-controls/) 关闭自动生产部署并保存。保留预览和主站构建，确认没有排队中的旧站生产发布，记下两站上次成功的生产部署。若无法确认旧站已暂停，先不合并。
+2. 在两个预览环境分别核对主站产品页和旧站 301 目标。检查四端下载、校验文件与 `#experience`、`#private`、`#ai`、`#self-host`、`#download`。确认没有 Pages Functions 接管跳转路径，参见 [Pages 重定向规则](https://developers.cloudflare.com/pages/configuration/redirects/)。
+3. **主站上线并通过生产验收后，Owner 再手动发布旧站跳转**。先确认主站产品页和旧图片均返回 200，产品页不再链接旧域名，下载与校验可用。主站构建或验收失败时，旧站保持原版本。验收通过后，从同一已验收提交发布 `sites/zibblu/public` 到现有 `zibblu-site` 项目。
+4. 用 `curl.exe -I https://zibblu.openurain.com/` 核对 301 和 Location，跟随一次跳转应得到 200。浏览器复测锚点、旧 OG 图片与 sitemap。验收通过后再决定是否恢复旧站自动生产部署。如有异常，先[回滚旧站至上次成功的生产部署](https://developers.cloudflare.com/pages/configuration/rollbacks/)，保留主站兼容路由，已缓存的 301 可能继续生效。无需更改 DNS、API 或删除项目。
 
 ## 品牌与产品资料
 

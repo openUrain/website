@@ -15,9 +15,11 @@ const { id, name, summary, artwork, release } = product;
   <main id="main-content" class={id} tabindex="-1">
     <section class="detail" id="main" aria-labelledby="hero-title">
       <div class="container">
-        <h1 id="hero-title"><img src={product.icon} width="72" height="72" alt="" />{name}</h1>
-        <p>{summary}</p>
-        {release && <a class="action" href="#download">Download {name} <Arrow direction="down" /></a>}
+        <div class="product-intro">
+          <h1 id="hero-title"><img src={product.icon} width="72" height="72" alt="" />{name}</h1>
+          <p>{summary}</p>
+          {release && <a class="action" href="#download">Download {name} <Arrow direction="down" /></a>}
+        </div>
         <ProductArtwork {artwork} detail />
       </div>
     </section>

@@ -8,13 +8,21 @@ interface Props {
   priority?: boolean;
   compact?: boolean;
 }
+
 const { product, priority, compact } = Astro.props;
+const { id, name, icon, tagline, summary, artwork } = product;
 ---
-<article class:list={['preview', product.id, { compact }]}>
-  <div>
-    <h2><img src={product.icon} alt="" width="48" height="48" />{product.name}</h2>
-    <p>{compact ? product.tagline : product.summary}</p>
-    <a href={productPath(product.id)}>Explore {product.name} <Arrow /></a>
+<a
+  class:list={['preview', id]}
+  href={productPath(id)}
+  aria-label={`Explore ${name}`}
+  aria-describedby={`${id}-summary`}
+  data-selected={compact && priority ? '' : undefined}
+>
+  <div class="preview-copy">
+    <h2><img src={icon} alt="" width="48" height="48" />{name}</h2>
+    <p id={`${id}-summary`}>{compact ? tagline : summary}</p>
+    <Arrow />
   </div>
-  <ProductArtwork artwork={product.artwork} priority={priority} />
-</article>
+  <ProductArtwork {artwork} priority={priority} />
+</a>
