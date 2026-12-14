@@ -11,12 +11,13 @@ interface Props {
   description?: string;
   pathname?: string;
   noindex?: boolean;
-  artwork?: Product['artwork'];
+  product?: Product;
 }
 
-const { title, description = site.description, artwork, pathname = '/', noindex = false } = Astro.props;
+const { title, description = site.description, product, pathname = '/', noindex = false } = Astro.props;
 const canonical = new URL(pathname, Astro.site);
-const socialImage = new URL(artwork?.src ?? '/images/openurain-social.png', Astro.site);
+const socialImage = new URL(`/images/${product?.id ?? 'openurain'}-social.png`, Astro.site);
+const imageAlt = product ? `${product.name} — ${product.headline.join(' ')}` : `${site.name} — ${site.tagline}`;
 ---
 <!doctype html>
 <html lang="en">
@@ -40,9 +41,9 @@ const socialImage = new URL(artwork?.src ?? '/images/openurain-social.png', Astr
         <meta property="og:description" content={description} />
         <meta property="og:url" content={canonical} />
         <meta property="og:image" content={socialImage} />
-        <meta property="og:image:width" content={String(artwork?.width ?? 1200)} />
-        <meta property="og:image:height" content={String(artwork?.height ?? 630)} />
-        <meta property="og:image:alt" content={artwork?.alt ?? 'openUrain — Building software for real needs.'} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content={imageAlt} />
         <meta name="twitter:card" content="summary_large_image" />
       </>
     )}

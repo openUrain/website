@@ -22,7 +22,7 @@ const { src, alt, width, height, caption, compact } = artwork;
     />
   </picture>
   <figcaption>
-    {caption}
+    <span>{caption}</span>
     {detail && (
       <a class="enlarge" href={src} target="_blank" rel="noopener" aria-label="Full size desktop screenshot (opens in a new tab)" tabindex="0">
         Full size <Arrow direction="diagonal" />

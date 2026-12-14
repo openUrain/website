@@ -1,6 +1,6 @@
 ---
-import Arrow from '../../components/Arrow.astro';
-import ProductArtwork from '../../components/ProductArtwork.astro';
+import Zibblu from '../../components/Zibblu.astro';
+import Stratide from '../../components/Stratide.astro';
 import { productPath, products, type Product } from '../../data/products';
 import SiteLayout from '../../layouts/SiteLayout.astro';
 
@@ -9,52 +9,10 @@ export function getStaticPaths() {
 }
 interface Props { product: Product }
 const { product } = Astro.props;
-const { id, name, summary, artwork, release } = product;
+const { id, name, summary } = product;
 ---
-<SiteLayout title={`${name} — ${product.tagline} | openUrain`} description={summary} pathname={productPath(id)} artwork={artwork}>
+<SiteLayout title={`${name} — ${product.tagline} | openUrain`} description={summary} pathname={productPath(id)} {product}>
   <main id="main-content" class={id} tabindex="-1">
-    <section class="detail" id="main" aria-labelledby="hero-title">
-      <div class="container">
-        <div class="product-intro">
-          <h1 id="hero-title"><img src={product.icon} width="72" height="72" alt="" />{name}</h1>
-          <p>{summary}</p>
-          {release && <a class="action" href="#download" tabindex="0">Download {name} <Arrow direction="down" /></a>}
-        </div>
-        <ProductArtwork {artwork} detail />
-      </div>
-    </section>
-
-    <div class="container features">
-      {product.features.map(({id, title, description, link}) => (
-        <section {id}>
-          <h2>{title}</h2>
-          <div>
-            <p>{description}</p>
-            {link && <a href={link.href} tabindex="0">{link.label} <Arrow direction="diagonal" /></a>}
-          </div>
-        </section>
-      ))}
-      {release && (
-        <section id="download" tabindex="-1" aria-labelledby="download-title">
-          <div>
-            <h2 id="download-title">Download {name}</h2>
-            <a href={release.url} tabindex="0">{release.version} release notes <Arrow direction="diagonal" /></a>
-          </div>
-          <div>
-            <ul>
-              {release.downloads.map(({platform, note, href}) => (
-                <li>
-                  <a href={href} aria-label={`Download ${name} for ${platform} ${note}`} tabindex="0">
-                    <span>{platform}<small>{note}</small></span>
-                    <Arrow direction="download" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <p>Verify the <a href={release.checksum} tabindex="0">SHA-256 checksum</a> before installing.</p>
-          </div>
-        </section>
-      )}
-    </div>
+    {product.id === 'zibblu' ? <Zibblu {product} /> : <Stratide {product} />}
   </main>
 </SiteLayout>

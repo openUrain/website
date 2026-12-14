@@ -46,7 +46,7 @@ Astro 将品牌首页 `/`、产品目录 `/products`、产品详情 `/products/z
 
 ## 品牌与产品资料
 
-- 官网标志和字标裁自组织的[原始 Logo](https://github.com/openUrain/.github/blob/main/profile/openUrain.png)。组织介绍见 [GitHub 组织首页](https://github.com/openUrain)。
-- Zibblu 使用其[桌面应用图标](https://github.com/openUrain/Zibblu/blob/main/apps/desktop/src-tauri/icons/icon.png)，功能描述依据[项目 README](https://github.com/openUrain/Zibblu#readme)和[安全说明](https://github.com/openUrain/Zibblu/blob/main/docs/SECURITY.md)。展示图来自 [v0.1.15 对应桌面前端](https://github.com/openUrain/Zibblu/tree/fdc5ee0/apps/desktop)，在 Windows Edge 以合成对话渲染宽屏和紧凑两种布局。旧 showcase 原图仅供兼容。更新版本时对照 [Releases](https://github.com/openUrain/Zibblu/releases) 核实每个文件名、签名状态和校验文件。
-- Stratide 使用现有 Windows 应用图标。宽屏和紧凑展示图取自 Windows Dashboard 的隔离模拟环境，不代表投资表现。个人部署暂无公开托管注册入口。
-- 在 `src/data/products.ts` 添加产品，Astro 会生成目录、详情页和 sitemap 条目。产品配色定义在 `src/styles/site.css`。
+- 官网标志和字标裁自组织的[原始 Logo](https://github.com/openUrain/.github/blob/main/profile/openUrain.png)。首页将原标志的两部分制成立体图，与水纹分层显示。系统开启减少动态效果或关闭脚本时，首页显示静态图。
+- Zibblu 使用其[桌面应用图标](https://github.com/openUrain/Zibblu/blob/main/apps/desktop/src-tauri/icons/icon.png)，功能描述依据[项目 README](https://github.com/openUrain/Zibblu#readme)和[安全说明](https://github.com/openUrain/Zibblu/blob/main/docs/SECURITY.md)。展示图来自 [v0.1.15 对应桌面前端](https://github.com/openUrain/Zibblu/tree/fdc5ee0/apps/desktop)，在 Windows Edge 中以合成数据渲染会话、文件续传、局域网邀请和跨会话许可。未连接真实用户或模型服务。旧站的四张编号图片仅供链接兼容。更新版本时对照 [Releases](https://github.com/openUrain/Zibblu/releases) 核实每个文件名、签名状态和校验文件。
+- Stratide 使用现有 Windows 应用图标。界面取自 Dashboard 主线提交 `18e6cb4`。使用本地 `synthetic` 数据展示研究草稿、委托、成交和每日账本，另用 `missing-nav` 展示缺失估值。窄屏展示账本详情，原表链接指向桌面图。数据仅供说明，未接入市场、券商或生产服务。
+- 产品资料、安装包和页面路径在 `src/data/products.ts` 维护。产品目录、详情页和 sitemap 共用这份清单。`src/pages/products/[id].astro` 加载相应的产品组件，通用排版和配色见 `src/styles/site.css`。更新标志或标题时，同步检查 `public/images/` 下三张 `*-social.png` 分享图与对应替代文本。分享图使用官网标志和产品插画，尺寸均为 1200 × 630。

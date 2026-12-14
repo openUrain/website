@@ -1,9 +1,9 @@
 import { productsPath, site } from './site';
 
-export interface Product {
-  id: string;
+interface ProductInfo {
   name: string;
   tagline: string;
+  headline: [string, string];
   summary: string;
   icon: string;
   artwork: {
@@ -14,14 +14,19 @@ export interface Product {
     alt: string;
     caption: string;
   };
-  features: { id: string; title: string; description: string; link?: { label: string; href: string } }[];
-  release?: {
-    version: string;
-    url: string;
-    checksum: string;
-    downloads: { platform: string; note: string; href: string }[];
-  };
 }
+
+interface Release {
+  version: string;
+  url: string;
+  checksum: string;
+  downloads: { platform: string; note: string; href: string }[];
+}
+
+export type Product = ProductInfo & (
+  | { id: 'zibblu'; release: Release; security: string; hosting: string }
+  | { id: 'stratide' }
+);
 
 const repo = `${site.github}/Zibblu`;
 const version = '0.1.15';
@@ -31,41 +36,20 @@ export const products: Product[] = [
   {
     id: 'zibblu',
     name: 'Zibblu',
+    headline: ['Your chats,', 'even offline.'],
     tagline: 'Messaging and file sharing',
-    summary: 'Chat with your team, share files and read saved messages offline.',
+    summary: 'Chat with friends, share files and read saved messages offline.',
     icon: '/brand/zibblu.png',
     artwork: {
       src: '/images/showcase/zibblu.png',
-      width: 1180,
-      height: 766,
-      compact: { src: '/images/showcase/zibblu-compact.png', width: 960, height: 1240 },
-      alt: 'Zibblu on Windows with a sample conversation, a shared itinerary and the message composer',
+      width: 2240,
+      height: 1492,
+      compact: { src: '/images/showcase/zibblu-compact.png', width: 960, height: 1524 },
+      alt: 'Zibblu on Windows with a sample conversation about a book fair and a shared PDF',
       caption: 'Windows · Sample chat',
     },
-    features: [
-      {
-        id: 'experience',
-        title: 'Offline access',
-        description: 'Read saved messages on the same device. New devices won’t sync your full history. Resume file transfers when you reconnect.',
-      },
-      {
-        id: 'private',
-        title: 'Private chats on your network',
-        description: 'Both people opt in on the same local network. Encrypted texts go directly between devices. Chats stop if the link drops. Messages stay out of history, search and cloud AI.',
-        link: { label: 'How privacy works', href: `${repo}/blob/main/docs/SECURITY.md` },
-      },
-      {
-        id: 'ai',
-        title: 'Choose what AI sees',
-        description: 'In ordinary chats, select messages or text files for AI. Review what you’re sending and which provider will receive it.',
-      },
-      {
-        id: 'self-host',
-        title: 'Host your own server',
-        description: 'Run Zibblu Online yourself. Ordinary chats aren’t end-to-end encrypted, so the server can read them.',
-        link: { label: 'Self-hosting guide', href: `${repo}/blob/main/docs/ONLINE_DEPLOYMENT.md` },
-      },
-    ],
+    security: `${repo}/blob/main/docs/SECURITY.md`,
+    hosting: `${repo}/blob/main/docs/ONLINE_DEPLOYMENT.md`,
     release: {
       version: `v${version}`,
       url: `${repo}/releases/tag/v${version}`,
@@ -81,6 +65,7 @@ export const products: Product[] = [
   {
     id: 'stratide',
     name: 'Stratide',
+    headline: ['A-share research.', 'Paper trading only.'],
     tagline: 'A-share research and paper trading',
     summary: 'Paper trading for A-shares on your own PC or server. No real funds or broker connection.',
     icon: '/brand/stratide.png',
@@ -92,28 +77,6 @@ export const products: Product[] = [
       alt: 'Stratide dashboard showing a paper account balance and asset curve with synthetic data',
       caption: 'Windows · Simulated data',
     },
-    features: [
-      {
-        id: 'research',
-        title: 'Study a strategy',
-        description: 'Replay past markets and review research reports. Reports can’t activate strategies or place orders.',
-      },
-      {
-        id: 'paper',
-        title: 'Track simulated trades',
-        description: 'Compare orders with fills, then check daily balances, holdings and fees. Replays and observations don’t count as fills.',
-      },
-      {
-        id: 'risk',
-        title: 'Risk checks',
-        description: 'Missing data can block a simulated order. Gaps in the chart show when a valuation is unavailable.',
-      },
-      {
-        id: 'deployment',
-        title: 'Run it yourself',
-        description: 'Run locally on Windows or keep the simulation and ledger on your own Linux cloud server. There’s no public sign-up. The Windows remote terminal is for isolated tests only and isn’t in the installer.',
-      },
-    ],
   },
 ];
 

@@ -4,9 +4,9 @@ import { products } from '../../data/products';
 import { productsPath, site } from '../../data/site';
 import SiteLayout from '../../layouts/SiteLayout.astro';
 ---
-<SiteLayout title={`Products | ${site.name}`} pathname={productsPath}>
+<SiteLayout title={`Products | ${site.name}`} description={site.catalog} pathname={productsPath}>
   <main id="main-content" class="container catalog" tabindex="-1">
     <h1>Products</h1>
-    {products.map((product, index) => <ProductPreview product={product} priority={index === 0} />)}
+    {products.map(product => <ProductPreview {product} />)}
   </main>
 </SiteLayout>

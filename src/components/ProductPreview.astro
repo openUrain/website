@@ -1,5 +1,7 @@
 ---
 import Arrow from './Arrow.astro';
+import Flight from './Flight.astro';
+import SetupDiagram from './SetupDiagram.astro';
 import ProductArtwork from './ProductArtwork.astro';
 import { productPath, type Product } from '../data/products';
 
@@ -11,6 +13,7 @@ interface Props {
 
 const { product, priority, compact } = Astro.props;
 const { id, name, icon, tagline, summary, artwork } = product;
+const Title = compact ? 'h3' : 'h2';
 ---
 <a
   tabindex="0"
@@ -21,9 +24,15 @@ const { id, name, icon, tagline, summary, artwork } = product;
   data-selected={compact && priority ? '' : undefined}
 >
   <div class="preview-copy">
-    <h2><img src={icon} alt="" width="48" height="48" />{name}</h2>
+    <Title><img src={icon} alt="" width="48" height="48" />{name}</Title>
     <p id={`${id}-summary`}>{compact ? tagline : summary}</p>
     <Arrow />
   </div>
-  <ProductArtwork {artwork} priority={priority} />
+  {compact ? (
+    <ProductArtwork {artwork} priority={priority} />
+  ) : (
+    <div class="illustration">
+      {id === 'zibblu' ? <Flight /> : <SetupDiagram />}
+    </div>
+  )}
 </a>
