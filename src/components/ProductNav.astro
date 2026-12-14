@@ -1,0 +1,50 @@
+---
+interface Props {
+  name: string;
+  icon: string;
+  links: [id: string, label: string][];
+}
+const { name, icon, links } = Astro.props;
+---
+<nav class="product-nav" aria-label={`${name} sections`}>
+  <div class="container">
+    <a class="overview" aria-label={`${name} overview`} href="#main" tabindex="0">
+      <img src={icon} width="26" height="26" alt="" /><span>{name}</span>
+    </a>
+    {links.map(([id, label]) => <a href={`#${id}`} tabindex="0">{label}</a>)}
+  </div>
+</nav>
+
+<style>
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    margin-top: 1.5rem;
+    background: rgb(255 255 255 / 94%);
+    backdrop-filter: saturate(145%) blur(16px);
+    box-shadow: 0 1px 0 #192b4514, 0 -1px 0 #192b4514;
+  }
+  .container, .overview { display: flex; align-items: center; }
+  .container { flex-wrap: wrap; min-height: var(--sections, 3.75rem); gap: clamp(1rem, 3.1vw, 2.25rem); }
+  a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    color: var(--body);
+    font-size: .9rem;
+    font-weight: 490;
+  }
+  a:hover { color: var(--accent); }
+  .overview { gap: .6rem; margin-right: auto; font-size: 1.125rem; letter-spacing: -.03em; color: var(--ink); font-weight: 610; }
+  @media (max-height: 23rem) { nav { position: relative; } }
+  @media (max-width: 35rem) {
+    .container { justify-content: space-between; gap: .65rem; }
+    .overview { margin-right: 0; }
+    .overview span { display: none; }
+    a { font-size: .84rem; }
+  }
+  @media (max-width: 23rem) {
+    .container { width: calc(100% - 2rem); gap: .4rem; }
+  }
+</style>

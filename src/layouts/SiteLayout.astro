@@ -3,6 +3,7 @@ import '../styles/site.css';
 import '../styles/motion.css';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
+import type { Product } from '../data/products';
 import { site } from '../data/site';
 
 interface Props {
@@ -10,11 +11,13 @@ interface Props {
   description?: string;
   pathname?: string;
   noindex?: boolean;
+  product?: Product;
 }
 
-const { title, description = site.description, pathname = '/', noindex = false } = Astro.props;
+const { title, description = site.description, product, pathname = '/', noindex = false } = Astro.props;
 const canonical = new URL(pathname, Astro.site);
-const socialImage = new URL('/images/openurain-social.png', Astro.site);
+const socialImage = new URL(`/images/${product?.id ?? 'openurain'}-social.png`, Astro.site);
+const imageAlt = product ? `${product.name} — ${product.headline.join(' ')}` : `${site.name} — ${site.tagline}`;
 ---
 <!doctype html>
 <html lang="en">
@@ -40,16 +43,15 @@ const socialImage = new URL('/images/openurain-social.png', Astro.site);
         <meta property="og:image" content={socialImage} />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content="openUrain blue-and-white logo with the message Building software for real needs." />
+        <meta property="og:image:alt" content={imageAlt} />
         <meta name="twitter:card" content="summary_large_image" />
       </>
     )}
   </head>
   <body>
-    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <a class="skip-link" href="#main-content" tabindex="0">Skip to main content</a>
     <Header currentPath={pathname} />
     <slot />
-    <Footer currentPath={pathname} />
-    <script src="../scripts/motion.ts"></script>
+    <Footer />
   </body>
 </html>

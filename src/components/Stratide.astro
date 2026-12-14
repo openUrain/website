@@ -1,0 +1,253 @@
+---
+import ProductNav from './ProductNav.astro';
+import SetupDiagram from './SetupDiagram.astro';
+import Arrow from './Arrow.astro';
+import ProductArtwork from './ProductArtwork.astro';
+import type { Product } from '../data/products';
+
+interface Props { product: Extract<Product, { id: 'stratide' }> }
+const { name, icon, headline, artwork } = Astro.props.product;
+const records = [
+  {
+    key: 'orders', label: 'Orders', height: 462,
+    alt: 'A simulated buy order rejected for insufficient cash',
+    note: 'Stratide rejected a 10,000-share order for insufficient cash.',
+  },
+  {
+    key: 'fills', label: 'Fills', height: 374,
+    alt: 'A simulated sale of 100 shares showing the price and fees',
+    note: 'Selling 100 shares on November 2 cost ¥0.76 in fees.',
+  },
+  {
+    key: 'daily', label: 'Daily ledger', height: 430,
+    alt: 'The simulated account closed on November 2 with cash and no holdings',
+    note: 'At the close, the account held cash and no shares.',
+  },
+];
+---
+<section class="detail" id="main" tabindex="-1" aria-labelledby="hero-title">
+  <div class="container">
+    <div class="heading">
+      <h1 id="hero-title">
+        <span class="product-name"><img src={icon} width="48" height="48" alt="" />{name}</span>
+        {headline[0]}<br /><span>{headline[1]}</span>
+      </h1>
+      <div>
+        <p>Test strategies with simulated funds on your own computer or server. No real money or broker connection.</p>
+        <a href="#deployment" tabindex="0">Personal setup <Arrow direction="down" /></a>
+      </div>
+    </div>
+    <div class="screen">
+      <ProductArtwork {artwork} detail />
+    </div>
+  </div>
+</section>
+
+<ProductNav {name} {icon} links={[['research', 'Research'], ['paper', 'Trades'], ['risk', 'Risk'], ['deployment', 'Setup']]} />
+
+<section class="container study" id="research" tabindex="-1" aria-labelledby="research-title">
+  <div>
+    <h2 id="research-title">What did each trade cost?</h2>
+    <p>Replay past markets to study a strategy and review its costs. Research reports can’t activate strategies or place orders.</p>
+  </div>
+  <figure>
+    <img src="/images/showcase/stratide-research.png" width="1240" height="948" loading="lazy"
+      alt="A draft research question about fees and cash balances in a historical replay" />
+    <figcaption>Strategy research · Sample draft</figcaption>
+  </figure>
+</section>
+
+<section id="paper" tabindex="-1" aria-labelledby="paper-title">
+  <div class="container">
+    <h2 id="paper-title">Three orders. Two fills.</h2>
+    <p>Follow four days of simulated trading.</p>
+    <fieldset>
+      <legend>Choose a simulated trading record</legend>
+      <div class="switch">
+        {records.map(({key, label}, i) => (
+          <label>
+            <input type="radio" name="record" value={key} checked={i === 0} aria-describedby={`note-${key}`} />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+      <div class="examples">
+        {records.map(({key, label, height, alt, note}) => (
+          <figure class={key}>
+            <picture>
+              <source media="(max-width: 44rem)" srcset={`/images/showcase/stratide-${key}-compact.png`} width="864" height="1164" />
+              <img src={`/images/showcase/stratide-${key}.png`} width="2072" {height} loading="lazy" {alt} />
+            </picture>
+            <figcaption>
+              <span id={`note-${key}`}>{note}</span>
+              <a class="enlarge" href={`/images/showcase/stratide-${key}.png`} target="_blank" rel="noopener"
+                aria-label={`Full table of ${label.toLowerCase()} (opens in a new tab)`} tabindex="0">
+                Full table <Arrow direction="diagonal" />
+              </a>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </fieldset>
+  </div>
+</section>
+
+<section class="container study" id="risk" tabindex="-1" aria-labelledby="risk-title">
+  <div>
+    <h2 id="risk-title">Why the line stops.</h2>
+    <p>Without a verified value for November 2, the chart stops at October 30. Missing data can also block a simulated order.</p>
+  </div>
+  <figure>
+    <img src="/images/showcase/stratide-gap.png" width="1190" height="544" loading="lazy"
+      alt="The asset chart stops on October 30 because the November 2 valuation is missing" />
+    <figcaption>Missing valuation · Separate simulation</figcaption>
+  </figure>
+</section>
+
+<section id="deployment" aria-labelledby="deployment-title" tabindex="-1">
+  <div class="container">
+    <h2 id="deployment-title">Where Stratide runs.</h2>
+    <p>Stratide is for personal use. There’s no public sign-up.</p>
+    <div class="systems">
+      <div>
+        <SetupDiagram />
+        <h3>Windows PC</h3>
+        <p>Install Stratide on Windows to keep the simulation and its ledger on your PC.</p>
+      </div>
+      <div>
+        <SetupDiagram cloud />
+        <h3>Personal cloud</h3>
+        <p>Your Linux server runs risk checks, simulates trades and keeps the ledger.</p>
+        <p>The Windows remote terminal is for isolated testing only. It isn’t in the installer.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .detail {
+    overflow: clip;
+    padding-block: var(--space) 1rem;
+    isolation: isolate;
+  }
+  .heading, .study {
+    display: grid;
+    grid-template-columns: 54fr 37fr;
+    column-gap: 9%;
+    align-items: end;
+  }
+  h1 span:last-child { color: #265797; }
+  .heading p { font-size: clamp(1.05rem, 1.65vw, 1.3rem); }
+  .heading a { display: inline-flex; align-items: center; gap: .4em; margin-top: 1.2rem; min-height: 44px; }
+  .screen { position: relative; margin: var(--space) auto 0; max-width: 66rem; }
+  .screen::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -8% -35%;
+    background:
+      linear-gradient(90deg, #d9e5f385 1px, transparent 1px) 50% 0 / 40px 40px,
+      linear-gradient(#d9e5f385 1px, transparent 1px) 0 50% / 40px 40px,
+      linear-gradient(white, #e5effc, white);
+    mask-image: linear-gradient(transparent, black 23%, black 70%, transparent 94%);
+  }
+  .study, #paper, #deployment { padding-block: clamp(5rem, 9vw, 9rem); }
+  .study { align-items: center; }
+  #research figure { grid-area: 1 / 1; }
+  .study img {
+    width: 100%;
+    border-radius: 2% / 3%;
+    box-shadow: 0 16px 44px -12px #193a6f21;
+  }
+  .study p { margin-top: 1.4rem; max-width: 44ch; line-height: 1.65; }
+  #risk { grid-template-columns: 37fr 54fr; }
+  #paper { padding-block: clamp(4rem, 7vw, 6.5rem); background: #0e1a30; color: white; text-align: center; --body: #c6d1e3; --accent: #accfff; }
+  #paper p, #deployment .container > p { margin: 1rem auto 2.25rem; }
+  fieldset { border: 0; min-width: 0; margin: auto; padding: 0; max-width: 65rem; }
+  legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .switch {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 100%;
+    border-bottom: 1px solid #41516a;
+    margin-bottom: 2rem;
+  }
+  label { cursor: pointer; position: relative; display: grid; }
+  input { position: absolute; opacity: 0; inset: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+  label span {
+    color: #bdcbe2;
+    display: grid;
+    align-items: center;
+    padding: .75rem clamp(.75rem, 3vw, 2rem);
+    border-bottom: 2px solid transparent;
+    font-weight: 520;
+  }
+  label:hover span, input:checked + span { color: white; }
+  input:checked + span { border-color: var(--accent); }
+  input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+  @media (forced-colors: active) {
+    input:checked + span { text-decoration: underline; text-underline-offset: .22em; }
+  }
+  .examples { display: grid; grid-template-columns: minmax(0, 1fr); }
+  #paper figure { position: relative; grid-area: 1 / 1; min-width: 0; }
+  #paper picture { display: grid; align-items: center; aspect-ratio: 2072 / 462; }
+  #paper img { width: 100%; border-radius: 10px; }
+  #paper figcaption {
+    margin-top: 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem 2rem;
+    flex-wrap: wrap;
+    text-align: left;
+    font-size: 1rem;
+  }
+  #paper figcaption span { max-width: 60ch; }
+  /* Native radios keep the examples keyboard operable even without scripts. */
+  fieldset:has([value="orders"]:checked) figure:not(.orders),
+  fieldset:has([value="fills"]:checked) figure:not(.fills),
+  fieldset:has([value="daily"]:checked) figure:not(.daily) { visibility: hidden; }
+
+  @supports not selector(:has(*)) {
+    .switch { display: none; }
+    .examples { display: block; }
+    .examples figure + figure { margin-top: 2.5rem; }
+  }
+
+  #deployment { background: #f3f7fc; text-align: center; }
+  .systems {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3rem 10%;
+    max-width: 60rem;
+    margin: 3.5rem auto 0;
+    text-align: left;
+  }
+  .systems h3 { font-size: clamp(1.5rem, 2.1vw, 2rem); }
+  .systems p + p { color: #4f6280; font-size: .96rem; }
+  .systems p { margin-top: 1rem; font-size: clamp(1rem, 1.25vw, 1.125rem); }
+  @media (max-width: 60rem) {
+    .heading { column-gap: 4%; grid-template-columns: 56fr 40fr; }
+    h1 { font-size: 5.15vw; }
+    .study, #risk { column-gap: 5%; }
+  }
+  @media (max-width: 44rem) {
+    .heading, .study, #risk, .systems { grid-template-columns: minmax(0, 1fr); row-gap: 2rem; }
+    .heading { row-gap: 1.25rem; }
+    .detail h1 { font-size: clamp(2.05rem, 10.55vw, 3.5rem); }
+    .heading a { margin-top: .55rem; }
+    .screen { max-width: 24rem; margin-top: 1.6rem; }
+    #research figure { grid-area: auto; }
+    .study, #paper, #deployment { padding-block: 3.75rem; }
+    #paper { padding-block: 2.5rem; }
+    #paper .switch { margin-bottom: 1.4rem; }
+    #paper p { margin-bottom: 1rem; }
+    .study p { margin-top: 1rem; }
+    .switch { font-size: .92rem; }
+    #paper picture { aspect-ratio: 432 / 582; max-width: 24rem; margin: auto; }
+    #paper figcaption { font-size: .96rem; margin-top: 1.1rem; max-width: 24rem; margin-inline: auto; }
+    #deployment { text-align: left; }
+    .systems { margin-top: 2rem; }
+  }
+</style>

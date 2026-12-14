@@ -1,57 +1,38 @@
 ---
 import Arrow from './Arrow.astro';
+import Flight from './Flight.astro';
+import SetupDiagram from './SetupDiagram.astro';
 import ProductArtwork from './ProductArtwork.astro';
 import { productPath, type Product } from '../data/products';
 
 interface Props {
   product: Product;
   priority?: boolean;
+  compact?: boolean;
 }
-const { product, priority = false } = Astro.props;
-const titleId = `${product.id}-title`;
+
+const { product, priority, compact } = Astro.props;
+const { id, name, icon, tagline, summary, artwork } = product;
+const Title = compact ? 'h3' : 'h2';
 ---
-<article
-  class:list={['product', 'product-preview', `product--${product.id}`]}
-  aria-labelledby={titleId}
-  data-reveal={priority ? undefined : 'product'}
+<a
+  tabindex="0"
+  class:list={['preview', id]}
+  href={productPath(id)}
+  aria-label={`Explore ${name}`}
+  aria-describedby={`${id}-summary`}
+  data-selected={compact && priority ? '' : undefined}
 >
-  <div class="product-sanctuary">
-    <div class="product-sanctuary-glow" aria-hidden="true"></div>
-    <div class="editorial-grid product-stage">
-      <div class="product-copy" data-intro={priority ? '' : undefined}>
-        <div class="product-header-row">
-          <div class="product-icon-shell">
-            <img src={product.icon} alt="" width="44" height="44" loading={priority ? 'eager' : 'lazy'} decoding="async" />
-          </div>
-          <div>
-            <h2 id={titleId}>{product.name}</h2>
-            <p class="product-availability">{product.platform} · {product.version}</p>
-          </div>
-        </div>
-
-        <p class="product-tagline">{product.tagline}</p>
-        <p class="product-description">{product.summary}</p>
-
-        <ul class="product-highlights" aria-label="Key capabilities">
-          {product.highlights.map((highlight) => <li>{highlight}</li>)}
-        </ul>
-
-        <div class="product-actions">
-          <a class="action action-primary" href={product.website ?? productPath(product.id)}>
-            Explore {product.name} <Arrow direction={product.website ? 'diagonal' : 'right'} />
-          </a>
-          <a class="action action-quiet" href={productPath(product.id)}>
-            Overview <Arrow />
-          </a>
-        </div>
-      </div>
-
-      <ProductArtwork
-        artwork={product.artwork}
-        secondary={product.secondaryArtwork}
-        priority={priority}
-        variant="preview"
-      />
-    </div>
+  <div class="preview-copy">
+    <Title><img src={icon} alt="" width="48" height="48" />{name}</Title>
+    <p id={`${id}-summary`}>{compact ? tagline : summary}</p>
+    <Arrow />
   </div>
-</article>
+  {compact ? (
+    <ProductArtwork {artwork} priority={priority} />
+  ) : (
+    <div class="illustration">
+      {id === 'zibblu' ? <Flight /> : <SetupDiagram />}
+    </div>
+  )}
+</a>

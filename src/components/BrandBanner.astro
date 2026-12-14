@@ -1,0 +1,162 @@
+---
+import { site } from '../data/site';
+import Arrow from './Arrow.astro';
+---
+<section class="banner" aria-labelledby="hero-title">
+  <div class="container">
+    <div class="sculpture" aria-hidden="true">
+      <div class="water"></div>
+      <div class="mark">
+        <img src="/images/openurain-base.webp" width="1120" height="1120" alt="" fetchpriority="high" />
+        <img src="/images/openurain-cap.webp" width="1120" height="1120" alt="" fetchpriority="high" />
+      </div>
+    </div>
+    <div class="intro">
+      <h1 id="hero-title">{site.headline[0]} <span>{site.headline[1]}</span></h1>
+      <a class="action" href="#products" tabindex="0">Explore products <Arrow direction="down" /></a>
+    </div>
+    <button type="button" hidden aria-label="Pause animation">
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+        <path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z" />
+        <path d="M4 1.5 14 8 4 14.5Z" />
+      </svg>
+    </button>
+  </div>
+</section>
+
+<script>
+  const banner = document.querySelector<HTMLElement>('.banner')!;
+  const button = banner.querySelector('button')!;
+  button.hidden = false;
+  banner.setAttribute('data-motion', '');
+  button.addEventListener('click', () => {
+    const paused = banner.toggleAttribute('data-paused');
+    button.setAttribute('aria-label', paused ? 'Play animation' : 'Pause animation');
+  });
+  new IntersectionObserver(([entry]) => {
+    banner.toggleAttribute('data-offscreen', !entry.isIntersecting);
+  }).observe(banner);
+</script>
+
+<style>
+  .banner { overflow: clip; isolation: isolate; }
+  .container {
+    position: relative;
+    min-height: calc(100svh - var(--header));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 3.5rem 6.5rem;
+  }
+  .sculpture {
+    position: relative;
+    order: 1;
+    width: min(42%, 53svh);
+    margin: 0 1% clamp(4rem, 8svh, 6rem) 0;
+    isolation: isolate;
+  }
+  .mark { display: grid; }
+  .mark img { grid-area: 1 / 1; width: 100%; }
+  /* Align the ripple origin with the lowest corner of the tilted mark. */
+  .water {
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    top: 99%;
+    left: 42%;
+    width: 330%;
+    aspect-ratio: 4;
+    transform: translate(-50%, -50%);
+    mask-image: linear-gradient(90deg, transparent 9%, black 39%);
+  }
+  .water::before, .water::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url('/images/ripple.webp') center / contain no-repeat;
+    mix-blend-mode: multiply;
+  }
+  .water::after { opacity: 0; }
+  .intro { position: relative; z-index: 1; width: 54%; }
+  h1 {
+    font-size: clamp(2.75rem, 5.6vw, 5.05rem);
+    letter-spacing: -.052em;
+    word-spacing: .026em;
+    line-height: 1.045;
+    font-weight: 540;
+  }
+  h1 span { display: block; color: #224a9c; }
+  .action {
+    color: #153d8e;
+    margin-top: clamp(1.75rem, 4.6svh, 3rem);
+    border: 1px solid #cddbf1;
+    background: white;
+    min-height: 46px;
+    padding: .68rem min(1.25rem, 6vw);
+    font-size: .95rem;
+    font-weight: 500;
+  }
+  .action:hover, button:hover { background: #f1f6ff; }
+  button {
+    position: absolute;
+    inset: auto 0 2rem auto;
+    z-index: 1;
+    width: 44px;
+    height: 44px;
+    border: 1px solid #e1e7f0;
+    border-radius: 50%;
+    background: #ffffffbd;
+    color: #41567a;
+    cursor: pointer;
+  }
+  button svg { display: block; margin: auto; }
+  [data-paused] button path:first-child,
+  .banner:not([data-paused]) button path:last-child { display: none; }
+
+  @media (max-width: 52rem), (max-aspect-ratio: 1/1) {
+    .container { flex-direction: column; justify-content: center; text-align: center; padding-block: 2rem 5.5rem; }
+    .sculpture { order: 0; width: min(64vw, 36svh, 26rem); margin: 0 0 clamp(3.5rem, 10svh, 7rem); }
+    .water { mask-image: linear-gradient(black 53%, transparent 81%); }
+    .intro { width: 100%; }
+    h1 { font-size: min(18vw, clamp(2rem, 10.8vw, 4.35rem)); }
+    button { bottom: 1rem; }
+  }
+  @media (max-height: 48rem) and (max-width: 52rem) {
+    .container { padding-block: 1rem 4.5rem; }
+    .sculpture { width: min(61vw, 33svh); margin-bottom: 9svh; }
+    h1 { font-size: clamp(2rem, 10.8vw, 9.5svh); }
+    .action { margin-top: 1.25rem; }
+  }
+  @media (max-height: 42rem) and (min-width: 34rem) and (min-aspect-ratio: 1/1) {
+    .container { flex-direction: row; justify-content: space-between; text-align: left; padding-block: .75rem 2rem; }
+    .sculpture { order: 1; width: min(39%, 53svh); margin: 0 1% 2rem 0; }
+    .water { mask-image: linear-gradient(90deg, transparent 21%, black 44%); }
+    .intro { width: 58%; }
+    h1 { font-size: min(5.55vw, 12svh, 5rem); }
+    .action { margin-top: 1rem; }
+    button { bottom: .5rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button { display: none; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-motion] .mark { animation: hover-mark 8s ease-in-out infinite; }
+    [data-motion] img:first-child { animation: rise 1s cubic-bezier(.18,.8,.25,1); }
+    [data-motion] img:last-child { animation: close 1.2s cubic-bezier(.18,.8,.25,1); }
+    [data-motion] .water::before, [data-motion] .water::after { animation: ripple 8s linear infinite; }
+    [data-motion] .water::after { animation-delay: -4s; }
+    .banner:is([data-paused], [data-offscreen]) :is(.mark, img),
+    .banner:is([data-paused], [data-offscreen]) .water::before,
+    .banner:is([data-paused], [data-offscreen]) .water::after { animation-play-state: paused !important; }
+    @keyframes rise { from { transform: translate(-3%, 3%) rotate(-3deg); } }
+    @keyframes close { from { transform: translate(5%, -5%) rotate(6deg); } }
+    @keyframes hover-mark { 50% { transform: translateY(-3.2%) rotate(1.5deg); } }
+    @keyframes ripple {
+      0% { transform: scale(.71); opacity: 0; }
+      28% { opacity: .74; }
+      50% { opacity: .95; }
+      100% { transform: scale(1.24); opacity: 0; }
+    }
+  }
+</style>

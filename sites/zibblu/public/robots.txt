@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://zibblu.openurain.com/sitemap.xml
+Sitemap: https://openurain.com/sitemap.xml

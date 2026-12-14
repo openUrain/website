@@ -3,24 +3,10 @@ import ProductPreview from '../../components/ProductPreview.astro';
 import { products } from '../../data/products';
 import { productsPath, site } from '../../data/site';
 import SiteLayout from '../../layouts/SiteLayout.astro';
-
-const description = 'Explore software from openUrain, starting with Zibblu for Windows.';
 ---
-<SiteLayout title={`Products | ${site.name}`} description={description} pathname={productsPath}>
-  <main id="main-content" tabindex="-1">
-    <section class="catalog-hero">
-      <div class="catalog-aura" aria-hidden="true"></div>
-      <header class="container editorial-grid catalog-intro">
-        <div class="catalog-heading">
-          <p class="section-kicker" data-intro>openUrain Catalog</p>
-          <h1 class="page-title" data-intro>Products</h1>
-        </div>
-        <p class="catalog-description" data-intro>Meet the software we craft for everyday work, starting with Zibblu for Windows.</p>
-      </header>
-    </section>
-
-    <div class="container catalog-products">
-      {products.map((product, index) => <ProductPreview product={product} priority={index === 0} />)}
-    </div>
+<SiteLayout title={`Products | ${site.name}`} description={site.catalog} pathname={productsPath}>
+  <main id="main-content" class="container catalog" tabindex="-1">
+    <h1>Products</h1>
+    {products.map(product => <ProductPreview {product} />)}
   </main>
 </SiteLayout>

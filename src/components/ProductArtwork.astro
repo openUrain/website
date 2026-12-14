@@ -1,65 +1,32 @@
 ---
+import Arrow from './Arrow.astro';
 import type { Product } from '../data/products';
-
 interface Props {
   artwork: Product['artwork'];
-  secondary?: Product['secondaryArtwork'];
   priority?: boolean;
-  variant?: 'preview' | 'detail';
+  detail?: boolean;
 }
-const { artwork, secondary, priority = false, variant = 'preview' } = Astro.props;
+const { artwork, priority, detail } = Astro.props;
+const { src, alt, width, height, caption, compact } = artwork;
 ---
-<figure
-  class:list={['product-visual', `product-visual--${variant}`]}
-  data-intro={priority ? '' : undefined}
-  data-reveal={priority ? undefined : 'artwork'}
-  data-parallax-stage
->
-  <div class="artwork-stage">
-    <div class="artwork-aura" aria-hidden="true"></div>
-    <div class="artwork-plinth" aria-hidden="true"></div>
-
-    {secondary && (
-      <div class="artwork-satellite artwork-satellite--lan" data-parallax-depth="-0.65" aria-hidden="true">
-        <img
-          src={secondary.privateLan.src}
-          width={secondary.privateLan.width}
-          height={secondary.privateLan.height}
-          alt=""
-          loading="lazy"
-          decoding="async"
-        />
-      </div>
+<figure>
+  <picture>
+    {detail && (
+      <source media="(max-width: 44rem)" srcset={compact.src} width={compact.width} height={compact.height} />
     )}
-
-    {variant === 'detail' && secondary && (
-      <div class="artwork-satellite artwork-satellite--compact" data-parallax-depth="-0.45" aria-hidden="true">
-        <img
-          src={secondary.compact.src}
-          width={secondary.compact.width}
-          height={secondary.compact.height}
-          alt=""
-          loading="lazy"
-          decoding="async"
-        />
-      </div>
-    )}
-
-    <div class="artwork-frame" data-parallax-depth="0.55">
-      <div class="artwork-rim" aria-hidden="true"></div>
-      <img
-        src={artwork.src}
-        width={artwork.width}
-        height={artwork.height}
-        alt={artwork.alt}
-        loading={priority ? 'eager' : 'lazy'}
-        fetchpriority={priority ? 'high' : undefined}
-        decoding="async"
-      />
-    </div>
-  </div>
+    <img
+      {src} {alt} {width} {height}
+      loading={detail || priority ? 'eager' : 'lazy'}
+      fetchpriority={detail ? 'high' : 'auto'}
+      decoding="async"
+    />
+  </picture>
   <figcaption>
-    <span class="caption-dot" aria-hidden="true"></span>
-    <span>{artwork.caption}</span>
+    <span>{caption}</span>
+    {detail && (
+      <a class="enlarge" href={src} target="_blank" rel="noopener" aria-label="Full size desktop screenshot (opens in a new tab)" tabindex="0">
+        Full size <Arrow direction="diagonal" />
+      </a>
+    )}
   </figcaption>
 </figure>

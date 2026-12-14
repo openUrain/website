@@ -1,199 +1,26 @@
-/* ==========================================================================
-   openUrain Intentional Motion System
-   Respects prefers-reduced-motion; GPU-composited transforms & opacity only.
-   ========================================================================== */
 @media (prefers-reduced-motion: no-preference) {
-  :root {
-    --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
-    --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
-  }
+  html { scroll-behavior: smooth; }
+  a { transition: color .16s, background-color .16s; }
+  a svg { transition: transform .24s ease-out; }
+  a:is(:hover, :focus-visible) .arrow--right { transform: translateX(4px); }
+  a:hover .arrow--down, a:hover .arrow--download { transform: translateY(2px); }
+  a:hover .arrow--diagonal { transform: translate(2px, -2px); }
 
-  @view-transition {
-    navigation: auto;
-  }
-
-  ::view-transition-old(root) {
-    animation-duration: 150ms;
-    animation-timing-function: ease-in;
-  }
-
-  ::view-transition-new(root) {
-    animation-duration: 200ms;
-    animation-timing-function: var(--ease-expo);
-  }
-
-  /* Staggered Hero & Page Intro Choreography */
-  [data-intro] {
-    animation: rise-in 400ms var(--ease-expo) var(--intro-delay, 0ms) backwards;
-  }
-
-  .hero h1 [data-intro] {
-    animation: mask-reveal 400ms var(--ease-expo) var(--intro-delay, 0ms) backwards;
-  }
-
-  .hero-eyebrow[data-intro] {
-    --intro-delay: 0ms;
-  }
-
-  .hero h1 .headline-line:first-child [data-intro] {
-    --intro-delay: 60ms;
-  }
-
-  .hero h1 .headline-line:nth-child(2) [data-intro] {
-    --intro-delay: 140ms;
-  }
-
-  .hero-mission[data-intro],
-  .catalog-description[data-intro],
-  .product-detail-stage .product-tagline[data-intro] {
-    --intro-delay: 200ms;
-  }
-
-  .hero-actions[data-intro],
-  .product-detail-stage .product-description[data-intro] {
-    --intro-delay: 260ms;
-  }
-
-  .product-detail-stage .product-actions[data-intro],
-  .product-verify-links[data-intro] {
-    --intro-delay: 300ms;
-  }
-
-  .hero-sculpture .prism-mark {
-    animation: sculpture-arrive 400ms var(--ease-expo) 120ms backwards, sculpture-float 9s ease-in-out 700ms infinite;
-  }
-
-  .hero-aura--primary {
-    animation: aura-breathe 14s ease-in-out infinite alternate;
-  }
-
-  .hero-aura--secondary {
-    animation: aura-breathe 18s ease-in-out infinite alternate-reverse;
-  }
-
-  @keyframes mask-reveal {
-    from {
-      opacity: 0;
-      transform: translateY(105%);
+  @media (min-width: 58rem) and (hover: hover) and (pointer: fine) {
+    .showcase [data-selected] picture { animation: reveal .35s cubic-bezier(.22, 1, .36, 1); }
+    @keyframes reveal {
+      from { opacity: .55; transform: translateY(6px); }
     }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
+    .illustration > * { transition: transform .4s cubic-bezier(.2,.75,.3,1); }
+    .catalog .zibblu:is(:hover, :focus-visible) .illustration > div { transform: translate(3%, -3%) rotate(-2deg); }
+    .catalog .stratide:is(:hover, :focus-visible) .illustration > svg { transform: translateY(-6px); }
 
-  @keyframes rise-in {
-    from {
-      opacity: 0;
-      transform: translateY(16px);
+    .detail picture img {
+      transform-origin: right center;
+      animation: settle .32s cubic-bezier(.22, 1, .36, 1);
     }
-    to {
-      opacity: 1;
-      transform: translateY(0);
+    @keyframes settle {
+      from { transform: translateY(-6px) scale(.96); }
     }
-  }
-
-  @keyframes sculpture-arrive {
-    from {
-      opacity: 0;
-      transform: translateY(20px) scale(0.95);
-    }
-  }
-
-  @keyframes sculpture-float {
-    0%, 100% {
-      translate: 0 0;
-    }
-    50% {
-      translate: 0 -8px;
-    }
-  }
-
-  @keyframes aura-breathe {
-    from {
-      transform: translate3d(0, 0, 0) scale(1);
-    }
-    to {
-      transform: translate3d(-20px, 16px, 0) scale(1.06);
-    }
-  }
-
-  [data-intro]:focus-within {
-    animation: none;
-  }
-
-  /* Tactile Interactive Feedback */
-  .action,
-  .site-nav a,
-  .product-back,
-  .section-more {
-    transition:
-      color 150ms ease,
-      background-color 150ms ease,
-      border-color 150ms ease,
-      box-shadow 200ms var(--ease-expo),
-      transform 150ms var(--ease-expo),
-      filter 150ms ease;
-  }
-
-  a svg {
-    transition: transform 200ms var(--ease-expo);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .action-primary:hover,
-    .action-glass:hover {
-      transform: translateY(-2px);
-    }
-
-    .action-primary:active,
-    .action-glass:active {
-      transform: translateY(0);
-    }
-
-    a:hover .arrow--right {
-      transform: translateX(4px);
-    }
-
-    a:hover .arrow--left {
-      transform: translateX(-4px);
-    }
-
-    a:hover .arrow--diagonal {
-      transform: translate(3px, -3px);
-    }
-
-    .glass-icon {
-      transition: transform 200ms var(--ease-expo), box-shadow 200ms var(--ease-expo);
-    }
-
-    .principle-row:hover {
-      background: rgb(255 255 255 / 0.56);
-      padding-inline: var(--space-3);
-    }
-
-    .principle-row:hover .glass-icon,
-    .feature-item:hover .glass-icon {
-      transform: translateY(-3px);
-      box-shadow: 0 12px 24px -6px rgb(21 70 200 / 0.24), inset 0 1px 0 var(--white);
-    }
-
-    .product--zibblu .feature-item:hover .glass-icon {
-      box-shadow: 0 12px 24px -6px rgb(103 68 180 / 0.28), inset 0 1px 0 var(--white);
-    }
-
-    .artwork-frame,
-    .artwork-satellite,
-    .prism-plane,
-    .prism-ring,
-    .prism-mark {
-      transition: transform 300ms var(--ease-smooth);
-    }
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
   }
 }

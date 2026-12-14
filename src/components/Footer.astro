@@ -1,20 +1,15 @@
 ---
 import Brand from './Brand.astro';
-import SiteNav from './SiteNav.astro';
+import { products, productPath } from '../data/products';
 
-interface Props {
-  currentPath?: string;
-}
-const { currentPath } = Astro.props;
 const year = new Date().getUTCFullYear();
 ---
 <footer class="site-footer">
   <div class="container footer-main">
-    <div class="footer-identity">
-      <Brand />
-      <span class="footer-tagline">Building software for real needs.</span>
-    </div>
-    <SiteNav currentPath={currentPath} footer />
+    <Brand />
+    <nav class="site-nav" aria-label="Products">
+      {products.map(({ name, id }) => <a href={productPath(id)} tabindex="0">{name}</a>)}
+    </nav>
     <p class="copyright">© {year} openUrain</p>
   </div>
 </footer>

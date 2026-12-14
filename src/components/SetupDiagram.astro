@@ -1,0 +1,75 @@
+---
+interface Props { cloud?: boolean }
+const { cloud = false } = Astro.props;
+const key = cloud ? 'cloud' : 'local';
+const paint = (id: string) => `url(#${key}-${id})`;
+---
+<svg viewBox="-15 -2 450 258" fill="none" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id={`${key}-glass`} x2=".8" y2=".95">
+      <stop stop-color="#fff" />
+      <stop offset=".42" stop-color="#d7eaff" />
+      <stop offset="1" stop-color="#a8cdf7" />
+    </linearGradient>
+    <linearGradient id={`${key}-edge`}>
+      <stop stop-color="#89b9ea" />
+      <stop offset=".51" stop-color="#cde3ff" />
+      <stop offset=".52" stop-color="#80abdd" />
+      <stop offset="1" stop-color="#4079b8" />
+    </linearGradient>
+    <linearGradient id={`${key}-panel`} x2=".84" y2="1">
+      <stop stop-color="#235aa5" />
+      <stop offset=".48" stop-color="#367ed9" />
+      <stop offset=".49" stop-color="#4188db" />
+      <stop offset="1" stop-color="#8cc5fa" />
+    </linearGradient>
+    <radialGradient id={`${key}-shade`}>
+      <stop stop-color="#285eae" stop-opacity=".22" />
+      <stop offset="1" stop-color="#285eae" stop-opacity="0" />
+    </radialGradient>
+    <pattern id={`${key}-keyboard`} width="9" height="8" patternUnits="userSpaceOnUse">
+      <rect x=".6" y=".55" width="7.8" height="6.9" rx="1.15" fill="#7ba8db" />
+    </pattern>
+    <pattern id={`${key}-grid`} width="40" height="20" patternUnits="userSpaceOnUse">
+      <path d="M0 0 40 20 M0 20 40 0" stroke="#528ac6" stroke-opacity=".27" stroke-width=".7" />
+    </pattern>
+  </defs>
+  <path fill={paint('grid')} d="M0 139 210 34 420 139 210 244Z" />
+  {cloud && (
+    <g>
+      <path d="m103 142 108 54 113-57" stroke="#4386da" stroke-width="2" stroke-dasharray="4 5" />
+      <ellipse cx="315" cy="164" rx="106" ry="45" fill={paint('shade')} />
+      {[0, 1, 2].map(i => (
+        <g transform={`translate(315 ${132 - i * 33})`}>
+          <path d="M-72 0V14Q-72 18-66 21L-6 51Q0 54 6 51L66 21Q72 18 72 14V0Z" fill={paint('edge')} />
+          <path d="M-68 -4 -6 -35Q0 -38 6 -35L68 -4Q76 0 68 4L6 35Q0 38-6 35L-68 4Q-76 0-68-4Z"
+            fill={paint('glass')} stroke="#fff" />
+          <g transform="matrix(1 .5 0 1 -60 14)" fill="#1e59a3">
+            <rect width="22" height="3" rx="1.5" />
+            <circle cx="43" cy="1.5" r="2" />
+            <circle cx="50" cy="1.5" r="2" fill="white" />
+          </g>
+        </g>
+      ))}
+    </g>
+  )}
+  <g transform={cloud ? 'translate(110 133) scale(.72)' : 'translate(211 144)'}>
+    <ellipse cy="48" rx="168" ry="58" fill={paint('shade')} />
+    <path d="M-112 0 42 77 112 42-42-35Z" fill={paint('glass')} stroke="#7faadb" />
+    <path d="M-112 0v5L42 82 112 47v-5L42 77Z" fill={paint('edge')} />
+    <g transform="matrix(1 .5 -1 .5 -42 -35)">
+      <rect transform="translate(14 8)" width="126" height="32" fill={paint('keyboard')} />
+      <rect x="53" y="46" width="48" height="18" rx="2" stroke="#80adde" />
+    </g>
+    <g transform="matrix(1 .5 0 1 -42 -134)">
+      <rect x="3" y="-3" width="154" height="102" rx="7" fill="#709dcd" />
+      <rect width="154" height="102" rx="7" fill={paint('glass')} stroke="white" />
+      <rect x="6" y="6" width="142" height="90" rx="3" fill={paint('panel')} />
+      <image href="/brand/stratide.png" x="58" y="32" width="38" height="38" />
+    </g>
+  </g>
+</svg>
+
+<style>
+  svg { display: block; width: 100%; margin: 0 auto 1.75rem; max-width: 26rem; }
+</style>

@@ -4,19 +4,19 @@ import { productsPath, site } from '../data/site';
 
 interface Props {
   currentPath?: string;
-  footer?: boolean;
 }
 
-const { currentPath, footer = false } = Astro.props;
+const { currentPath } = Astro.props;
 const productsIsCurrent = currentPath === productsPath;
 const inProducts = productsIsCurrent || currentPath?.startsWith(`${productsPath}/`);
 ---
-<nav aria-label={footer ? 'Footer navigation' : 'Main navigation'} class:list={['site-nav', { 'footer-nav': footer }]}>
+<nav aria-label="Main navigation" class="site-nav">
   <a
+    tabindex="0"
     href={productsPath}
     class:list={{ 'nav-active': inProducts }}
     aria-current={productsIsCurrent ? 'page' : undefined}
   >Products</a>
-  <a href="/#about">About</a>
-  <a href={site.github}>GitHub <Arrow direction="diagonal" /></a>
+  <a href="/#about" tabindex="0">About</a>
+  <a href={site.github} tabindex="0">GitHub <Arrow direction="diagonal" /></a>
 </nav>
