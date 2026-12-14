@@ -34,6 +34,7 @@ a:hover, a:focus-visible { text-decoration: underline; }
 a svg { vertical-align: -.2em; }
 a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 main:focus { outline: none; }
+section[tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
 ::selection { color: var(--ink); background: #d8e8ff; }
 .container { width: min(100% - 9vw, 74rem); margin-inline: auto; }
 .skip-link { position: fixed; top: -5rem; left: 1rem; padding: .75rem; z-index: 10; background: white; }
@@ -167,9 +168,9 @@ figcaption { margin-top: 1.35rem; font-size: .875rem; color: var(--body); }
 #download li a { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1rem; font-size: 1.15rem; }
 #download li:first-child a { padding-top: 0; }
 #download svg { flex: none; }
-#download small { display: block; color: var(--body); font-size: .9rem; font-weight: 450; }
+#download small { display: block; text-wrap: balance; color: var(--body); font-size: .9rem; font-weight: 450; }
 #download p { margin-top: 1.25rem; font-size: .95rem; }
-.about a, #download p a { text-decoration: underline; }
+#download p a { text-decoration: underline; }
 .not-found { display: grid; align-items: center; padding-block: var(--space); }
 .not-found p { margin-bottom: .75rem; }
 .not-found .action { margin-top: 1.5rem; }

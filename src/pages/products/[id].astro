@@ -17,7 +17,7 @@ const { id, name, summary, artwork, release } = product;
       <div class="container">
         <h1 id="hero-title"><img src={product.icon} width="72" height="72" alt="" />{name}</h1>
         <p>{summary}</p>
-        {release && <a class="action" href="#download">Download {name} <Arrow /></a>}
+        {release && <a class="action" href="#download">Download {name} <Arrow direction="down" /></a>}
         <ProductArtwork {artwork} detail />
       </div>
     </section>
@@ -33,18 +33,18 @@ const { id, name, summary, artwork, release } = product;
         </section>
       ))}
       {release && (
-        <section id="download">
+        <section id="download" tabindex="-1" aria-labelledby="download-title">
           <div>
-            <h2>Download {name}</h2>
+            <h2 id="download-title">Download {name}</h2>
             <a href={release.url}>{release.version} release notes <Arrow direction="diagonal" /></a>
           </div>
           <div>
             <ul>
               {release.downloads.map(({platform, note, href}) => (
                 <li>
-                  <a href={href}>
+                  <a href={href} aria-label={`Download ${name} for ${platform} ${note}`}>
                     <span>{platform}<small>{note}</small></span>
-                    <Arrow />
+                    <Arrow direction="download" />
                   </a>
                 </li>
               ))}

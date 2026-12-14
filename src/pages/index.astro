@@ -11,7 +11,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
       <div>
         <h1 id="hero-title">Building software <span>for real needs.</span></h1>
         <p>Chat with your team in Zibblu. Test trading ideas with simulated funds in Stratide.</p>
-        <a class="action" href="#products">Explore products <Arrow /></a>
+        <a class="action" href="#products">Explore products <Arrow direction="down" /></a>
       </div>
       <picture>
         <source media="(max-width: 47rem)" srcset="/images/openurain-fold-small.webp" />
@@ -19,13 +19,13 @@ import SiteLayout from '../layouts/SiteLayout.astro';
       </picture>
     </section>
 
-    <section class="container product-pair" id="products" aria-label="Products">
+    <section class="container product-pair" id="products" tabindex="-1" aria-label="Products">
       {products.map(product => <ProductPreview product={product} compact />)}
     </section>
 
-    <section class="container about" id="about" aria-labelledby="about-title">
+    <section class="container about" id="about" tabindex="-1" aria-labelledby="about-title">
       <h2 id="about-title">About openUrain</h2>
-      <p>We make software you can run on your own devices and servers. See our public projects on <a href={site.github}>GitHub</a>.</p>
+      <p>We make software you can run on your own devices and servers.</p>
     </section>
   </main>
 </SiteLayout>
