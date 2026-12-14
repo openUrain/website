@@ -1,5 +1,4 @@
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
   html { scroll-behavior: smooth; }
   a { transition: color .16s, background-color .16s; }
   a svg { transition: transform .24s ease-out; }
@@ -14,13 +13,13 @@
     }
     .catalog picture { transition: transform .3s ease-out; }
     .catalog .preview:is(:hover, :focus-visible) picture { transform: translateY(-4px); }
-  }
-  @media (min-width: 44.01rem) {
-    .zibblu figure img { view-transition-name: zibblu-window; }
-    .stratide figure img { view-transition-name: stratide-window; }
-    ::view-transition-group(zibblu-window), ::view-transition-group(stratide-window) {
-      animation-duration: .36s;
-      animation-timing-function: cubic-bezier(.22, 1, .36, 1);
+
+    .detail picture img {
+      transform-origin: right center;
+      animation: settle .32s cubic-bezier(.22, 1, .36, 1);
+    }
+    @keyframes settle {
+      from { transform: translateY(-6px) scale(.96); }
     }
   }
 }
