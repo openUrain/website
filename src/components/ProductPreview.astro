@@ -13,6 +13,7 @@ const { product, priority, compact } = Astro.props;
 const { id, name, icon, tagline, summary, artwork } = product;
 ---
 <a
+  tabindex="0"
   class:list={['preview', id]}
   href={productPath(id)}
   aria-label={`Explore ${name}`}

@@ -12,10 +12,11 @@ const inProducts = productsIsCurrent || currentPath?.startsWith(`${productsPath}
 ---
 <nav aria-label="Main navigation" class="site-nav">
   <a
+    tabindex="0"
     href={productsPath}
     class:list={{ 'nav-active': inProducts }}
     aria-current={productsIsCurrent ? 'page' : undefined}
   >Products</a>
-  <a href="/#about">About</a>
-  <a href={site.github}>GitHub <Arrow direction="diagonal" /></a>
+  <a href="/#about" tabindex="0">About</a>
+  <a href={site.github} tabindex="0">GitHub <Arrow direction="diagonal" /></a>
 </nav>

@@ -8,7 +8,7 @@ const year = new Date().getUTCFullYear();
   <div class="container footer-main">
     <Brand />
     <nav class="site-nav" aria-label="Products">
-      {products.map(({ name, id }) => <a href={productPath(id)}>{name}</a>)}
+      {products.map(({ name, id }) => <a href={productPath(id)} tabindex="0">{name}</a>)}
     </nav>
     <p class="copyright">© {year} openUrain</p>
   </div>

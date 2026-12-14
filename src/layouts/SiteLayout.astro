@@ -48,7 +48,7 @@ const socialImage = new URL(artwork?.src ?? '/images/openurain-social.png', Astr
     )}
   </head>
   <body>
-    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <a class="skip-link" href="#main-content" tabindex="0">Skip to main content</a>
     <Header currentPath={pathname} />
     <slot />
     <Footer />
