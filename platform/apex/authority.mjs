@@ -1,0 +1,210 @@
+// WIP only: intentionally not imported by the Pages entry or by the settings bridge.
+import {apexOrigin,boundedBody,responseFailure} from './bridge.mjs';
+export const authorityOrigin='https://apex-authority.openurain.internal:19553';
+export const authorityBinding='APEX_AUTHORITY_ORIGIN';
+export const machineOrigin='https://apex-oidc.openurain.internal:19653';
+export const machineBinding='APEX_OIDC_MACHINE_ORIGIN';
+const LOGIN='/ui/v2/login';
+const DISCOVERY='/.well-known/openid-configuration', JWKS='/oauth/v2/keys', AUTHORIZE='/oauth/v2/authorize';
+const VENDOR_AGENT='__Host-zitadel.useragent';
+const TOKEN='/oauth/v2/token', REVOKE='/oauth/v2/revoke';
+const APEX_CALLBACK=apexOrigin+'/account/callback';
+const NATIVE_CALLBACK='http://127.0.0.1:18711/callback';
+const authorizing=new Set(['client_id','redirect_uri','response_type','scope','state','nonce','code_challenge','code_challenge_method','prompt']);
+const cookiePaths=new Map([['__Host-ou_csrf','/'],['__Host-ou_login_sid','/']]);
+const allowedOwnHeaders=['origin','sec-fetch-site','sec-fetch-mode','sec-fetch-dest','user-agent','content-type','accept'];
+const allowedOut=['content-type','content-security-policy','x-frame-options','x-content-type-options','permissions-policy','x-robots-tag','retry-after','www-authenticate'];
+const MAX_BODY=16*1024, MAX_QUERY=8192;
+// The table is static; no environment-configured paths or request-controlled routing.
+// Native, recovery, and continuation rows are deliberately added only with trace evidence.
+const entries=new Map([
+  [LOGIN+'/login',{GET:new Set(['authRequest','notice']),POST:new Set()}],
+  [LOGIN+'/recovery',{GET:new Set(['authRequest']),POST:new Set()}],
+  [LOGIN+'/reset-password',{GET:new Set(['authRequest']),POST:new Set()}],
+  [LOGIN+'/callback',{GET:new Set(['ticket'])}],
+  [DISCOVERY,{GET:new Set()}],
+  [JWKS,{GET:new Set()}],
+  [AUTHORIZE,{GET:authorizing}],
+  [TOKEN,{POST:new Set()}],
+  [REVOKE,{POST:new Set()}],
+]);
+const navigation=new Map([
+  [LOGIN+'/login',new Set(['authRequest','notice'])],
+]);
+const proofQuery=new Set(['code','state','iss']);
+const isLogin=path=>path.startsWith(LOGIN+'/');
+const isMachine=path=>path===TOKEN||path===REVOKE;
+const loginNotices=new Set(['verified','password_reset','logged_out']);
+const vendorAgentValue=/^(?:[A-Za-z0-9_-]{4}){0,64}(?:[A-Za-z0-9_-]{2}==|[A-Za-z0-9_-]{3}=)?$/;
+const cookieValue=/^[A-Za-z0-9%._~:@+-]{0,4096}$/;
+function filteredQuery(source,allow) {
+  if(source.search.length>MAX_QUERY)throw Error('query length');
+  const q=new URLSearchParams();
+  for(const [key,value] of source.searchParams) {
+    if(!allow.has(key)||(key==='notice'&&!loginNotices.has(value)))continue;
+    if(q.has(key)||!value||value.length>4096||/[\r\n]/.test(value))throw Error('query value');
+    q.append(key,value);
+  }
+  return q.toString();
+}
+function requestCookies(value) {
+  const kept=[];
+  for(const piece of (value||'').split(';').map(x=>x.trim())){
+    const i=piece.indexOf('=');
+    if(i>0 && cookiePaths.has(piece.slice(0,i)) && cookieValue.test(piece.slice(i+1)))keepCookie(piece,kept);
+  }
+  return kept.join('; ');
+}
+function keepCookie(piece,target) {
+  const name=piece.slice(0,piece.indexOf('='));
+  if(target.some(x=>x.startsWith(name+'=')))throw Error('duplicate authority cookie');
+  target.push(piece);
+}
+function validateCookie(value) {
+  const [pair,...attrs]=value.split(';').map(x=>x.trim());
+  const pos=pair.indexOf('='), name=pair.slice(0,pos), path=cookiePaths.get(name);
+  if(pos<=0||!path||!cookieValue.test(pair.slice(pos+1)))throw Error('unknown authority cookie');
+  const supplied=new Map();
+  for(const attr of attrs){
+    const i=attr.indexOf('='),key=(i<0?attr:attr.slice(0,i)).toLowerCase(),v=i<0?'':attr.slice(i+1);
+    if(supplied.has(key))throw Error('duplicate cookie attribute');
+    supplied.set(key,v);
+  }
+  if(supplied.size!==5 || supplied.get('path')!==path || supplied.get('secure')!=='' ||
+     supplied.get('httponly')!=='' || supplied.get('samesite')?.toLowerCase()!=='lax' ||
+     !/^[0-9]{1,4}$/.test(supplied.get('max-age')||'') || +supplied.get('max-age')>7200)throw Error('cookie boundary');
+}
+function matchAuthorize(clientId,callback,env) {
+  const web=env.APEX_AUTHORITY_WEB_CLIENT_ID, native=env.APEX_AUTHORITY_NATIVE_CLIENT_ID;
+  return /^[0-9]{1,24}$/.test(clientId||'') &&
+    ((clientId===web && callback===APEX_CALLBACK && web!==native) ||
+     (clientId===native && callback===NATIVE_CALLBACK && web!==native));
+}
+function verifiedAuthorize(q,env) {
+  const p=new URLSearchParams(q);
+  return matchAuthorize(p.get('client_id'),p.get('redirect_uri'),env) &&
+    p.get('response_type')==='code' && p.get('code_challenge_method')==='S256' &&
+    /^[A-Za-z0-9_-]{43}$/.test(p.get('code_challenge')||'') &&
+    Boolean(p.get('scope')?.split(' ').includes('openid')) &&
+    Boolean(p.get('state')) && Boolean(p.get('nonce')) &&
+    (!p.has('prompt') || p.get('prompt')==='login');
+}
+function safeLocation(value,path,method) {
+  if(!value || value.length>MAX_QUERY || /[\\\r\n]/.test(value) || value.startsWith('//'))throw Error('location format');
+  const url=new URL(value,apexOrigin);
+  if(url.username||url.password||url.hash)throw Error('location authority');
+  const target=url.origin+url.pathname;
+  if(path===LOGIN+'/callback' && (target===APEX_CALLBACK||target===NATIVE_CALLBACK)){
+    url.search=filteredQuery(url,proofQuery);
+    if(!url.searchParams.get('code')||!url.searchParams.get('state')||
+       (url.searchParams.has('iss')&&url.searchParams.get('iss')!==apexOrigin))throw Error('callback proof');
+    return target===NATIVE_CALLBACK?url.href:url.pathname+url.search;
+  }
+  if(url.origin!==apexOrigin)throw Error('location authority');
+  if(path===LOGIN+'/login' && method==='POST' && url.pathname==='/account' && !url.search)return '/account';
+  const keys=navigation.get(url.pathname);
+  const resetRedirect=method==='POST'&&path===LOGIN+'/reset-password'&&url.pathname===LOGIN+'/login'&&
+    url.searchParams.get('notice')==='password_reset';
+  if(!keys || !(path===AUTHORIZE||resetRedirect))throw Error('location authority');
+  url.search=filteredQuery(url,keys);
+  if(path===AUTHORIZE&&!url.searchParams.has('authRequest'))throw Error('missing login continuation');
+  return url.pathname+url.search;
+}
+function nativeBody(path,bytes,env) {
+  try {
+    const form=new URLSearchParams(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+    const client=form.get('client_id');
+    if(!/^[0-9]{1,24}$/.test(client||'')||client!==env.APEX_AUTHORITY_NATIVE_CLIENT_ID||
+      client===env.APEX_AUTHORITY_WEB_CLIENT_ID)return false;
+    const exact=names=>names.length===form.size&&names.every(k=>form.getAll(k).length===1&&
+      Boolean(form.get(k))&&!/[\r\n\x00]/.test(form.get(k)));
+    if(path===REVOKE)return exact(['client_id','token','token_type_hint'])&&
+      ['access_token','refresh_token'].includes(form.get('token_type_hint'));
+    if(form.get('grant_type')==='authorization_code')return exact(['client_id','grant_type','code','redirect_uri','code_verifier'])&&
+      form.get('redirect_uri')===NATIVE_CALLBACK&&/^[A-Za-z0-9._~-]{43,128}$/.test(form.get('code_verifier'));
+    if(form.get('grant_type')==='refresh_token')return exact(['client_id','grant_type','refresh_token']);
+    return false;
+  }catch{return false;}
+}
+function relay(response,path,method) {
+  const status=response.status;
+  if(![200,302,303,400,401,403,404,405,413,415,429,502,503].includes(status))throw Error('unexpected status');
+  const headers=new Headers({'cache-control':'private, no-store','referrer-policy':'no-referrer'});
+  const redirect=status===302||status===303;
+  if(redirect){
+    headers.set('location',safeLocation(response.headers.get('location'),path,method));
+    headers.set('x-content-type-options','nosniff');
+  }else{
+    if(response.headers.has('location'))throw Error('unexpected location');
+    for(const key of allowedOut)if(response.headers.has(key))headers.set(key,response.headers.get(key));
+    if(headers.get('content-type')?.trim().toLowerCase().startsWith('text/html') &&
+      !/(?:^|;)[ \t]*frame-ancestors[ \t]+'none'(?:[ \t]*;|$)/i.test(headers.get('content-security-policy')||''))
+      throw Error('authority HTML must deny framing');
+  }
+  if(response.headers.has('set-cookie')){
+    const cookies=response.headers.getSetCookie?.()??response.headers.getAll?.('set-cookie');
+    if(!cookies||cookies.length>3)throw Error('cookie list');
+    let seenAgent=false;
+    for(const cookie of cookies){
+      const pair=cookie.split(';',1)[0], pos=pair.indexOf('=');
+      if(pos>0&&pair.slice(0,pos)===VENDOR_AGENT&&(((path===DISCOVERY||path===JWKS)&&status===200)||(path===AUTHORIZE&&redirect))){
+        if(seenAgent||pos===pair.length-1||!vendorAgentValue.test(pair.slice(pos+1)))throw Error('invalid vendor cookie');
+        seenAgent=true;
+        continue; // Deliberately never store or forward this vendor cookie.
+      }
+      if(!isLogin(path))throw Error('unexpected protocol cookie');
+      validateCookie(cookie);
+      headers.append('set-cookie',cookie);
+    }
+  }
+  if(redirect)void response.body?.cancel().catch(()=>{});
+  return new Response(redirect?null:response.body,{status,headers});
+}
+// trustedIngress is not a request header. The future Pages caller must capture the
+// original edge IP before any subrequest and independently produce an authenticated,
+// short-lived transport envelope. Account must verify it on pinned mTLS; no direct callers.
+export async function forwardAuthority(request,env,{trustedIngress,ingressVerifier}={}) {
+  const url=new URL(request.url), route=entries.get(url.pathname);
+  if(url.origin!==apexOrigin||url.username||url.password||url.hash||!route)return responseFailure(404);
+  if(!Object.hasOwn(route,request.method))return responseFailure(405);
+  const machine=isMachine(url.pathname);
+  const binding=env?.[machine?machineBinding:authorityBinding];
+  if(env?.APEX_AUTHORITY_ENABLED!=='1'||!binding?.fetch)return responseFailure(503);
+  let query,cookies;
+  try { query=filteredQuery(url,route[request.method]);cookies=isLogin(url.pathname)?requestCookies(request.headers.get('cookie')):''; }
+  catch { return responseFailure(400); }
+  if(url.pathname===AUTHORIZE&&!verifiedAuthorize(query,env))return responseFailure(400);
+  if(url.pathname===LOGIN+'/callback'&&!new URLSearchParams(query).has('ticket'))return responseFailure(400);
+  const headers=new Headers();
+  for(const key of allowedOwnHeaders)if(request.headers.has(key))headers.set(key,request.headers.get(key));
+  if(cookies)headers.set('cookie',cookies);
+  let body;
+  if(request.method==='POST'){
+    const origin=headers.get('origin'),site=headers.get('sec-fetch-site');
+    if(isLogin(url.pathname)&&!((origin===apexOrigin&&(site===null||site==='same-origin'))||
+      (origin==='null'&&site==='same-origin'&&headers.get('sec-fetch-mode')==='navigate'&&
+       headers.get('sec-fetch-dest')==='document')))return responseFailure(403);
+    if(isLogin(url.pathname)){
+      if(typeof trustedIngress!=='string'||!/^[A-Za-z0-9_.-]{48,512}$/.test(trustedIngress)||
+        typeof ingressVerifier?.verify!=='function')return responseFailure(503);
+    }
+    const media=request.headers.get('content-type')?.split(';')[0];
+    if(media!=='application/x-www-form-urlencoded')return responseFailure(415);
+    if(Number(request.headers.get('content-length'))>MAX_BODY)return responseFailure(413);
+    try {body=await boundedBody(request.body,MAX_BODY);} catch {return responseFailure(413);}
+    if(!body.byteLength)return responseFailure(400);
+    if(isLogin(url.pathname)){
+      try {
+        if(!await ingressVerifier.verify(trustedIngress,{method:request.method,path:url.pathname,body}))return responseFailure(503);
+      } catch { return responseFailure(503); }
+      headers.set('x-openurain-authority-ingress',trustedIngress);
+    }
+    if(!isLogin(url.pathname)&&(origin!==null||site!==null||!nativeBody(url.pathname,body,env)))return responseFailure(400);
+  }
+  try {
+    const target=new URL(machine?machineOrigin:authorityOrigin);
+    target.pathname=url.pathname;target.search=query;
+    return relay(await binding.fetch(new Request(target,{method:request.method,headers,body,
+      redirect:'manual',signal:AbortSignal.timeout(15000)})),url.pathname,request.method);
+  } catch { return responseFailure(503); }
+}

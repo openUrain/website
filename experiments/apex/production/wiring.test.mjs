@@ -9,6 +9,7 @@ import {join} from 'node:path';
 import pages,{accountIssuer,apexOrigin,privateOrigin,paths} from '../../../platform/apex/bridge.mjs';
 import worker from '../../../platform/apex/worker.mjs';
 import {fixedPrivateTransport,privateIngress,productionHandler} from './runtime.mjs';
+import {backchannelIssuer,settingsWiring} from './serve.mjs';
 import {productionStore} from './session-store.mjs';
 import {fakeIssuer,syntheticUser} from '../fixture/identity.mjs';
 
@@ -33,6 +34,48 @@ async function certs(t,authority=accountIssuer){
   return {dir,ca:await load('ca.crt'), serverCert:await load('server.crt'),serverKey:await load('server.key'),
     idpCert:await load('idp.crt'),idpKey:await load('idp.key'),workerCert:await load('worker.crt'),workerKey:await load('worker.key')};
 }
+test('tracked serve pins mode, HTTPS Host/SNI and trust before any private backchannel request',async t=>{
+  assert.equal(backchannelIssuer({}),accountIssuer);
+  assert.equal(backchannelIssuer({APEX_ACCOUNT_ISSUER_MODE:'legacy',APEX_IDP_EXPECTED_ISSUER:accountIssuer}),accountIssuer);
+  const apex={APEX_ACCOUNT_ISSUER_MODE:'apex',APEX_IDP_EXPECTED_ISSUER:apexOrigin};
+  assert.equal(backchannelIssuer(apex),apexOrigin);
+  for(const env of [
+    {APEX_ACCOUNT_ISSUER_MODE:'apex'},
+    {...apex,APEX_IDP_EXPECTED_ISSUER:accountIssuer},
+    {APEX_IDP_EXPECTED_ISSUER:apexOrigin},
+    {...apex,APEX_ACCOUNT_ISSUER_MODE:'unknown'},
+  ]){
+    let credentialReads=0;
+    assert.throws(()=>settingsWiring({env,read(){credentialReads++;throw Error('unexpected read');}}),/issuer/);
+    assert.equal(credentialReads,0);
+  }
+  const tls=await certs(t,apexOrigin);
+  const exact=[];
+  const server=createServer({key:tls.idpKey,cert:tls.idpCert},(req,res)=>{
+    exact.push([req.socket.servername,req.headers.host,req.method,req.url]);
+    res.writeHead(200,{'content-type':'application/json'}).end('{"keys":[]}');
+  });
+  await new Promise((resolve,reject)=>server.once('error',reject).listen(19473,'127.0.0.1',resolve));
+  t.after(async()=>{ await stop(server); });
+  const credentials={
+    'idp-ca':tls.ca,'gateway-ca':tls.ca,'gateway-client-cert':tls.workerCert,'gateway-client-key':tls.workerKey,
+    'bridge-client-ca':tls.ca,'bridge-server-key':tls.serverKey,'bridge-server-cert':tls.serverCert,
+    'bridge-client-pins':new X509Certificate(tls.workerCert).fingerprint256.replaceAll(':','').toLowerCase(),
+    'oidc-client-id':'800123','oidc-client-secret':random(),'oidc-project-id':'700123','gateway-transport':random(),
+  };
+  const wire=mode=>settingsWiring({env:{APEX_IDP_PRIVATE_IP:'127.0.0.1',APEX_GATEWAY_PRIVATE_IP:'127.0.0.1',...mode},
+    read:name=>Buffer.from(credentials[name]),store:{}});
+  const current=wire(apex);
+  const legacy=wire({});
+  t.after(()=>Promise.all([current.idp.close(),current.gateway.close(),legacy.idp.close(),legacy.gateway.close()]));
+  const result=await current.idp.fetch(apexOrigin+'/oauth/v2/keys');
+  assert.equal(result.status,200);
+  assert.deepEqual(await result.json(),{keys:[]});
+  await assert.rejects(current.idp.fetch(accountIssuer+'/oauth/v2/keys'),/unexpected identity request/);
+  await assert.rejects(legacy.idp.fetch(accountIssuer+'/oauth/v2/keys'),error=>error.cause?.code==='ERR_TLS_CERT_ALTNAME_INVALID');
+  assert.deepEqual(exact,[['openurain.com','openurain.com','GET','/oauth/v2/keys']]);
+});
+
 test('Pages exact account routes keep marketing/CDN and unknown routes on preexisting static handler',async()=>{
   const cache='public,max-age=3600';
   const env={ASSETS:{fetch:async r=>new Response('static',{status:r.url.endsWith('/unregistered')?404:200,headers:{'cache-control':cache}})}};
