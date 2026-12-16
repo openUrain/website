@@ -80,6 +80,49 @@ test('unexpected responses fail closed without broad cookies, foreign redirects 
   }
 });
 
+test('ZITADEL protocol redirect bodies are discarded without relaxing rendered HTML or cookie scope',async()=>{
+  const discovery='/.well-known/openid-configuration';
+  const authorize='/oauth/v2/authorize?'+new URLSearchParams({client_id:'123',redirect_uri:apexOrigin+'/account/callback',
+    response_type:'code',scope:'openid',state:'synthetic',nonce:'synthetic',code_challenge:'A'.repeat(43),code_challenge_method:'S256'});
+  const vendor='__Host-zitadel.useragent=synthetic%3Acookie; Path=/; Secure; HttpOnly; SameSite=None';
+  const valid='/ui/v2/login/login?authRequest=fixture';
+  const reply=async(path,body,status,headers,cookies=[vendor])=>{
+    const outbound=new Headers(headers);
+    for(const cookie of cookies)outbound.append('set-cookie',cookie);
+    return forwardAuthority(req(path,{headers:{cookie:vendor.split(';',1)[0]}}),{
+      ...cfg(request=>{
+        assert.equal(request.headers.get('cookie'),null);
+        return new Response(body,{status,headers:outbound});
+      }),APEX_AUTHORITY_WEB_CLIENT_ID:'123',APEX_AUTHORITY_NATIVE_CLIENT_ID:'456',
+    });
+  };
+  const meta=await reply(discovery,'{"issuer":"https://openurain.com"}',200,{'content-type':'application/json'});
+  assert.equal(meta.status,200);
+  assert.equal(meta.headers.has('set-cookie'),false);
+  const keys=await reply('/oauth/v2/keys','{"keys":[]}',200,{'content-type':'application/json'});
+  assert.equal(keys.status,200);
+  assert.deepEqual(keys.headers.getSetCookie(),[]);
+  const redirect=await reply(authorize,'<a>unused vendor body</a>',302,{location:valid,'content-type':'text/html','retry-after':'30'});
+  assert.equal(redirect.status,302);
+  assert.equal(redirect.headers.get('location'),valid);
+  assert.equal(redirect.headers.get('cache-control'),'private, no-store');
+  assert.equal(redirect.headers.get('referrer-policy'),'no-referrer');
+  assert.deepEqual(redirect.headers.getSetCookie(),[]);
+  assert.equal(redirect.headers.get('content-type'),null);
+  assert.equal(redirect.headers.get('retry-after'),null);
+  assert.equal(await redirect.text(),'');
+  for(const [route,status,headers,cookies] of [
+    [authorize,302,{location:'https://other.invalid/ui/v2/login/login?authRequest=fixture'},[vendor]],
+    [authorize,302,{location:'/ui/v2/login/login'},[vendor]],
+    [authorize,302,{location:valid},[vendor,csrfCookie]],
+    [discovery,200,{'content-type':'application/json'},[vendor,csrfCookie]],
+    [discovery,200,{'content-type':'application/json'},[vendor,vendor]],
+    ['/oauth/v2/keys',400,{'content-type':'application/json'},[vendor]],
+    ['/ui/v2/login/login',200,h,[vendor]],
+    ['/ui/v2/login/recovery',200,{'content-type':'text/html'},[]],
+  ])assert.equal((await reply(route,'synthetic',status,headers,cookies)).status,503);
+});
+
 // Uses only fixed synthetic identities and public OAuth shapes; never connects to a real provider.
 test('traced browser handoff and native grant/revoke use exact methods, paths and client binding',async()=>{
   const wc='123456789012345678',nc='123456789012345679';

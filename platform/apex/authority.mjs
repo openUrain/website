@@ -6,6 +6,7 @@ export const machineOrigin='https://apex-oidc.openurain.internal:19653';
 export const machineBinding='APEX_OIDC_MACHINE_ORIGIN';
 const LOGIN='/ui/v2/login';
 const DISCOVERY='/.well-known/openid-configuration', JWKS='/oauth/v2/keys', AUTHORIZE='/oauth/v2/authorize';
+const VENDOR_AGENT='__Host-zitadel.useragent';
 const TOKEN='/oauth/v2/token', REVOKE='/oauth/v2/revoke';
 const APEX_CALLBACK=apexOrigin+'/account/callback';
 const NATIVE_CALLBACK='http://127.0.0.1:18711/callback';
@@ -105,8 +106,10 @@ function safeLocation(value,path,method) {
     url.searchParams.get('notice')==='password_reset';
   if(!keys || !(path===AUTHORIZE||resetRedirect))throw Error('location authority');
   url.search=filteredQuery(url,keys);
+  if(path===AUTHORIZE&&!url.searchParams.has('authRequest'))throw Error('missing login continuation');
   return url.pathname+url.search;
-}function nativeBody(path,bytes,env) {
+}
+function nativeBody(path,bytes,env) {
   try {
     const form=new URLSearchParams(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
     const client=form.get('client_id');
@@ -126,19 +129,35 @@ function relay(response,path,method) {
   const status=response.status;
   if(![200,302,303,400,401,403,404,405,413,415,429,502,503].includes(status))throw Error('unexpected status');
   const headers=new Headers({'cache-control':'private, no-store','referrer-policy':'no-referrer'});
-  for(const key of allowedOut)if(response.headers.has(key))headers.set(key,response.headers.get(key));
-  if(headers.get('content-type')?.startsWith('text/html') &&
-    !/(?:^|;)[ \t]*frame-ancestors[ \t]+'none'(?:[ \t]*;|$)/i.test(headers.get('content-security-policy')||''))
-    throw Error('authority HTML must deny framing');
-  if(status===302||status===303)headers.set('location',safeLocation(response.headers.get('location'),path,method));
-  else if(response.headers.has('location'))throw Error('unexpected location');
+  const redirect=status===302||status===303;
+  if(redirect){
+    headers.set('location',safeLocation(response.headers.get('location'),path,method));
+    headers.set('x-content-type-options','nosniff');
+  }else{
+    if(response.headers.has('location'))throw Error('unexpected location');
+    for(const key of allowedOut)if(response.headers.has(key))headers.set(key,response.headers.get(key));
+    if(headers.get('content-type')?.trim().toLowerCase().startsWith('text/html') &&
+      !/(?:^|;)[ \t]*frame-ancestors[ \t]+'none'(?:[ \t]*;|$)/i.test(headers.get('content-security-policy')||''))
+      throw Error('authority HTML must deny framing');
+  }
   if(response.headers.has('set-cookie')){
-    if(!isLogin(path))throw Error('unexpected protocol cookie');
     const cookies=response.headers.getSetCookie?.()??response.headers.getAll?.('set-cookie');
     if(!cookies||cookies.length>3)throw Error('cookie list');
-    for(const cookie of cookies){validateCookie(cookie);headers.append('set-cookie',cookie);}
+    let seenAgent=false;
+    for(const cookie of cookies){
+      const pair=cookie.split(';',1)[0], pos=pair.indexOf('=');
+      if(pos>0&&pair.slice(0,pos)===VENDOR_AGENT&&(((path===DISCOVERY||path===JWKS)&&status===200)||(path===AUTHORIZE&&redirect))){
+        if(seenAgent||!cookieValue.test(pair.slice(pos+1)))throw Error('invalid vendor cookie');
+        seenAgent=true;
+        continue; // Deliberately never store or forward this vendor cookie.
+      }
+      if(!isLogin(path))throw Error('unexpected protocol cookie');
+      validateCookie(cookie);
+      headers.append('set-cookie',cookie);
+    }
   }
-  return new Response(response.body,{status,headers});
+  if(redirect)void response.body?.cancel().catch(()=>{});
+  return new Response(redirect?null:response.body,{status,headers});
 }
 // trustedIngress is not a request header. The future Pages caller must capture the
 // original edge IP before any subrequest and independently produce an authenticated,
