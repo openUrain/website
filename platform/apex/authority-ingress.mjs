@@ -1,6 +1,4 @@
-// Offline contract only, not imported by Pages/Worker or produced from request headers.
-// A future trusted Pages-entry adapter must capture the managed public ingress IP,
-// then invoke the signer and send ONLY via the dedicated, pinned authority transport.
+// Shared envelope for the dedicated Pages and private authority Worker only.
 const purpose='openurain:apex-account-authority:ingress:v1';
 const signedPaths=new Set(['/ui/v2/login/login','/ui/v2/login/recovery','/ui/v2/login/reset-password']);
 const chars=/^[A-Za-z0-9_-]+$/;
@@ -65,4 +63,10 @@ export async function authorityIngressContract(key,{now=()=>Math.floor(Date.now(
       }catch{return null;}
     }
   };
+}
+
+export function ingressKey(value){
+  const bytes=from64(value);
+  if(bytes.byteLength!==32)throw Error('dedicated ingress key required');
+  return bytes;
 }

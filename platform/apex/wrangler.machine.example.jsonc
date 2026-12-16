@@ -1,0 +1,11 @@
+{
+  "name": "openurain-apex-machine-relay",
+  "main": "./machine-worker.mjs",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {"enabled": false},
+  "vpc_services": [
+    {"binding": "APEX_OIDC_MACHINE_ORIGIN", "service_id": "REPLACE_WITH_MACHINE_VPC_SERVICE_UUID"}
+  ]
+}
