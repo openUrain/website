@@ -9,3 +9,12 @@
 - 尚需真实 Chrome 同源密码、元刷新交接和 callback，真实 Pages→独立两服务→mTLS、账户 IP 限额、查询无日志、Native 看不到浏览器 cookie，故障回退验收。不要代替这些验收发布。
 
 本地测试：Node 24，`node --test platform/apex/authority.test.mjs`。默认 `npm run build` 无 _worker.js/_routes.json 且旧按钮不变。
+
+The tracked OVH settings launcher uses the same issuer mode and requires
+`APEX_IDP_EXPECTED_ISSUER=https://openurain.com` when selecting
+`APEX_ACCOUNT_ISSUER_MODE=apex`. Absent mode keeps legacy configuration; a
+contradictory expected issuer or unknown mode refuses startup before state or
+credential reads. The fixed private IPv4:19473 backchannel uses its configured
+CA and pins SNI, HTTP Host and OIDC issuer to the same canonical hostname.
+This does not wire authority or native machine routes. Keep legacy and apex
+session state isolated during cutover; roll back to legacy state and mode.
