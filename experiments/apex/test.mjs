@@ -1,0 +1,77 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {websiteStore, opaque} from './store.mjs';
+import {createHandler} from './account.mjs';
+import {codeFlow, apex} from './oidc.mjs';
+import {signedIn} from './web/views.mjs';
+function setup() {
+  let now=100;
+  const db=new DatabaseSync(':memory:');
+  db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
+  const store=websiteStore({prepare:sql=>({bind:(...args)=>({
+    first:()=>db.prepare(sql).get(...args),run:()=>db.prepare(sql).run(...args),all:()=>({results:db.prepare(sql).all(...args)})
+  })})},()=>now);
+  const flow=codeFlow({store,clientId:'unit-test',secret:opaque()});
+  return {store,flow,tick:seconds=>{now+=seconds;}};
+}
+test('Fixed issuer + exact callback, one transaction consumer and five-minute expiry',async()=>{
+  const {flow,store,tick}=setup();
+  const {cookie,url}=await flow.begin();
+  const state=url.searchParams.get('state');
+  assert.equal(url.origin,'https://account.openurain.com');
+  assert.equal(url.searchParams.get('redirect_uri'),apex+'/account/callback');
+  assert.equal(url.searchParams.get('code_challenge_method'),'S256');
+  assert.equal(url.searchParams.get('scope'),'openid profile email');
+  assert.ok(!await store.consume(cookie,'missing'));
+  assert.equal((await Promise.all([store.consume(cookie,state),store.consume(cookie,state)])).filter(Boolean).length,1);
+  const second=await flow.begin();
+  tick(301);
+  assert.ok(!await store.consume(second.cookie,second.url.searchParams.get('state')));
+});
+test('Second session only revoked for current subject; logout and expiry prevent reuse',async()=>{
+  const {store,tick}=setup();
+  const first=await store.create('s1',300,'phone');
+  const next=await store.create('s1',300,'computer');
+  const third=await store.create('s2',300,'phone');
+  assert.notEqual(first,next);
+  assert.notEqual((await store.session(first)).id,first);
+  await store.revokeOthers(await store.session(next));
+  assert.ok(!await store.session(first));
+  assert.ok(await store.session(next));
+  assert.ok(await store.session(third));
+  await store.logout(next);
+  assert.ok(!await store.session(next));
+  tick(300);
+  assert.ok(!await store.session(third));
+});
+test('Presence exposes only a boolean, identity checked online, nickname update is same-origin and CSRF bound',async()=>{
+  const {flow,store}=setup();
+  const cookie=await store.create('s1',300,'phone');
+  const session=await store.session(cookie);
+  let active=true, saved='';
+  const handler=createHandler({flow,store,accounts:{active:()=>active,edit:(s,n)=>{assert.equal(s.subject,'s1');saved=n;}}});
+  const headers={cookie:'__Host-urain='+cookie};
+  const presence=()=>handler(new Request(apex+'/account/presence',{headers}));
+  const response=await presence();
+  assert.deepEqual(await response.json(),{signedIn:true});
+  assert.match(response.headers.get('cache-control'),/no-store/);
+  async function submit(origin,csrf){
+    const body=new URLSearchParams({name:'晴天',csrf}).toString();
+    return handler(new Request(apex+'/account/profile',{method:'POST',headers:{...headers,origin,'content-length':String(body.length),'content-type':'application/x-www-form-urlencoded'},body}));
+  }
+  assert.equal((await submit('https://sub.openurain.com',session.csrf)).status,403);
+  assert.equal((await submit(apex,'')).status,403);
+  assert.equal(saved,'');
+  assert.equal((await submit(apex,session.csrf)).status,303);
+  assert.equal(saved,'晴天');
+  active=false;
+  assert.deepEqual(await (await presence()).json(),{signedIn:false});
+  assert.equal((await submit(apex,session.csrf)).status,403);
+});
+test('Unavailable profile actions and avatar removal are not advertised',()=>{
+  const body=signedIn({path:'/account',session:{csrf:opaque()},profile:{name:'User',email:'u@example.test',verified:true}});
+  assert.doesNotMatch(body,/更换头像|移除头像|编辑昵称/);
+  assert.doesNotMatch(body,/type="password"/);
+});

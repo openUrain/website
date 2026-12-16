@@ -1,0 +1,117 @@
+import os
+from playwright.sync_api import sync_playwright,expect
+from pathlib import Path
+import sys,ssl,base64,hashlib,subprocess,urllib.parse, tempfile
+site=sys.argv[1]
+uri=urllib.parse.urlparse(site)
+assert uri.scheme=='https' and uri.hostname=='127.0.0.1'
+out=Path(sys.argv[2] if len(sys.argv)>2 else tempfile.mkdtemp())
+out.mkdir(parents=True,exist_ok=True)
+cert=ssl.get_server_certificate((uri.hostname,uri.port))
+pub=subprocess.check_output(['openssl','x509','-pubkey','-noout'],input=cert.encode())
+der=subprocess.check_output(['openssl','pkey','-pubin','-outform','DER'],input=pub)
+pin=base64.b64encode(hashlib.sha256(der).digest()).decode()
+def check_layout(p):
+    assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    assert p.evaluate("[...document.querySelectorAll('a,button')].filter(x=>x.getBoundingClientRect().height && x.getBoundingClientRect().height<43.9).length===0")
+def snap(p,name):
+    p.screenshot(path=str(out/(name+'.png')),animations='disabled',full_page=True)
+def new_context(browser,w):
+    c=browser.new_context(viewport={'width':w,'height':860},locale='zh-CN')
+    c.set_default_timeout(4000)
+    c.route('**/*',lambda route: route.continue_() if urllib.parse.urlparse(route.request.url).hostname in ('127.0.0.1','localhost') else route.abort())
+    return c
+def enter(c,w):
+    page=c.new_page()
+    hops=[]
+    receipts=[]
+    issues=[]
+    def navigation(response):
+        req=response.request
+        if not req.is_navigation_request(): return
+        path=urllib.parse.urlparse(response.url).path
+        previous=hops[-1][0] if hops else None
+        hops.append((path,response.status))
+        if path in ('/oauth/v2/authorize','/account/callback') or previous=='/account/callback' or req.method=='POST':
+            if response.header_value('x-preview-referrer-free')!='yes':
+                issues.append((path,'referrer'))
+        if path=='/account/callback':
+            if response.header_value('referrer-policy')!='no-referrer':
+                issues.append((path,'policy'))
+            if "form-action 'none'" not in response.header_value('content-security-policy'):
+                issues.append((path,'csp'))
+        if req.method=='POST':
+            if response.header_value('x-preview-native-form')!='yes':
+                issues.append((path,'metadata'))
+            receipts.append(path)
+    page.on('response',navigation)
+    page.goto(site)
+    page.get_by_role('link',name='Log in').click()
+    expect(page).to_have_url(site+'/account')
+    check_layout(page)
+    snap(page,'login-'+str(w))
+    page.get_by_role('button',name='继续登录').focus()
+    page.keyboard.press('Enter')
+    try: expect(page.get_by_role('heading',name='个人资料')).to_be_visible()
+    except Exception:
+        print(hops,page.locator('body').inner_text()[:250]);raise
+    assert sum(h[0]=='/oauth/v2/authorize' for h in hops)==1
+    assert len([x for x in c.cookies() if x['name']=='__Host-urain' and x['secure'] and x['httpOnly'] and x['sameSite']=='Lax' and x['domain']=='127.0.0.1'])==1
+    assert page.evaluate('document.cookie')==''
+    check_layout(page)
+    snap(page,'profile-'+str(w))
+    assert receipts==['/account/login']
+    return page,hops,receipts,issues
+with sync_playwright() as playwright:
+    b=playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM','/usr/bin/chromium'),args=['--ignore-certificate-errors-spki-list='+pin,'--disable-dev-shm-usage'])
+    for w in [1440,390,320]:
+        c=new_context(b,w)
+        p,hops,receipts,issues=enter(c,w)
+        p.get_by_role('button',name='编辑').click()
+        p.keyboard.press('Escape')
+        p.get_by_role('button',name='编辑').click()
+        p.locator('#name').fill('晨雨')
+        p.get_by_role('button',name='保存',exact=True).click()
+        expect(p.get_by_role('heading',name='晨雨')).to_be_visible()
+        p.get_by_role('button',name='编辑').click()
+        p.locator('#name').fill('林澈')
+        p.get_by_role('button',name='保存',exact=True).click()
+        p.get_by_role('link',name='登录与安全').click()
+        check_layout(p)
+        snap(p,'security-'+str(w))
+        p.locator('nav').get_by_text('登录设备').click()
+        check_layout(p)
+        snap(p,'sessions-'+str(w))
+        p.get_by_role('link',name='返回官网').click()
+        p.get_by_role('link',name='Account',exact=True).click()
+        expect(p.get_by_role('heading',name='个人资料')).to_be_visible()
+        assert sum(h[0]=='/oauth/v2/authorize' for h in hops)==1
+        if w==320:
+            p.get_by_role('button',name='更换头像').click()
+            photo=Path(__file__).resolve().parents[3]/'public/brand/zibblu.png'
+            p.locator('#photo-file').set_input_files(str(photo))
+            expect(p.locator('#preview')).to_be_visible()
+            p.get_by_role('button',name='保存头像').click()
+            expect(p.get_by_text('头像已更新。')).to_be_visible()
+            expect(p.locator('.portrait img.avatar')).to_be_visible()
+            assert p.locator('.portrait img.avatar').evaluate('el=>el.naturalWidth')==320
+            other=new_context(b,720)
+            other_page,_,_,other_issues=enter(other,720)
+            p.locator('nav').get_by_text('登录设备').click()
+            p.get_by_role('button',name='退出其他设备').click()
+            p.get_by_role('button',name='确认退出').click()
+            other_page.reload()
+            expect(other_page.get_by_role('button',name='继续登录')).to_be_visible()
+            assert not other_issues, other_issues
+            other.close()
+        p.get_by_role('button',name='退出登录').click()
+        expect(p.get_by_role('button',name='继续登录')).to_be_visible()
+        assert not any(x['name']=='__Host-urain' for x in c.cookies())
+        expected=['/account/login','/account/profile','/account/profile']
+        if w==320:
+            expected+=['/account/avatar','/account/revoke-others']
+        assert receipts==expected+['/account/logout']
+        assert not issues, issues
+        print(w, 'PASS: native constrained forms and no callback referrer',flush=True)
+        c.close()
+    b.close()

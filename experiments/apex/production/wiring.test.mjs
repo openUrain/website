@@ -1,0 +1,156 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {randomBytes,X509Certificate} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {createServer,request as httpsRequest} from 'node:https';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import pages,{accountIssuer,apexOrigin,privateOrigin,paths} from '../../../platform/apex/bridge.mjs';
+import worker from '../../../platform/apex/worker.mjs';
+import {fixedPrivateTransport,privateIngress,productionHandler} from './runtime.mjs';
+import {productionStore} from './session-store.mjs';
+import {fakeIssuer,syntheticUser} from '../fixture/identity.mjs';
+
+const random=()=>randomBytes(32).toString('base64url');
+const readCookie=(response,name)=>response.headers.getSetCookie().find(value=>value.startsWith(name+'='))?.split(';')[0];
+const formKey=body=>body.match(/name="csrf" value="([^"]+)"/)[1];
+const makeRequest=(path,opts)=>new Request(apexOrigin+path,opts);
+const start=server=>new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',()=>resolve(server.address().port)));
+const stop=server=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});
+async function certs(t){
+  const dir=await mkdtemp(join(tmpdir(),'apex-wiring-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const ssl=(...args)=>execFileSync('openssl',args,{cwd:dir,stdio:'ignore'});
+  ssl('req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=Apex Test CA','-keyout','ca.key','-out','ca.crt');
+  for(const [filename,cn] of [['server','apex-bff.openurain.internal'],['idp','account.openurain.com'],['worker','Apex Fixture Worker']]){
+    ssl('req','-newkey','rsa:2048','-nodes','-subj','/CN='+cn,'-keyout',filename+'.key','-out',filename+'.csr',
+      ...(filename==='worker'?[]:['-addext','subjectAltName=DNS:'+cn]));
+    ssl('x509','-req','-in',filename+'.csr','-CA','ca.crt','-CAkey','ca.key','-CAcreateserial','-days','1',
+      '-copy_extensions','copy','-out',filename+'.crt');
+  }
+  const load=name=>readFile(join(dir,name));
+  return {dir,ca:await load('ca.crt'), serverCert:await load('server.crt'),serverKey:await load('server.key'),
+    idpCert:await load('idp.crt'),idpKey:await load('idp.key'),workerCert:await load('worker.crt'),workerKey:await load('worker.key')};
+}
+test('Pages exact account routes keep marketing/CDN and unknown routes on preexisting static handler',async()=>{
+  const cache='public,max-age=3600';
+  const env={ASSETS:{fetch:async r=>new Response('static',{status:r.url.endsWith('/unregistered')?404:200,headers:{'cache-control':cache}})}};
+  assert.equal(paths.length,11);
+  assert.ok(paths.every(x=>x.startsWith('/account')&&!x.includes('*')));
+  for(const path of ['/','/products/stratide','/products/zibblu','/account/ui.css','/account/unregistered']){
+    const result=await pages.fetch(makeRequest(path),env);
+    assert.equal(result.status,path.endsWith('/unregistered')?404:200);
+    assert.equal(result.headers.get('cache-control'),cache);
+  }
+  assert.equal((await pages.fetch(makeRequest('/account'),env)).status,503);
+  const anonymous=await pages.fetch(makeRequest('/account/presence?language=zh-CN'),env);
+  assert.deepEqual(await anonymous.json(),{signedIn:false});
+  assert.match(anonymous.headers.get('cache-control'),/no-store/);
+});
+test('Pages service fetch and one VPC target reach real private mTLS + canonical private TLS OIDC; durable restart and outage logout',async t=>{
+  const tls=await certs(t);
+  const clientId='800123',projectId='700123',secret='fixture-_'+random(),transportProof=random();
+  const idp=await fakeIssuer(apexOrigin,{clientId,projectId,secret});
+  let identityRequests=0;
+  const idpServer=createServer({key:tls.idpKey,cert:tls.idpCert},async(req,res)=>{
+    try {
+      assert.equal(req.headers.host,'account.openurain.com');
+      assert.equal(req.socket.servername,'account.openurain.com');
+      assert.equal(req.headers.cookie,undefined);
+      identityRequests++;
+      const chunks=[];
+      for await(const chunk of req)chunks.push(chunk);
+      const request=new Request(accountIssuer+req.url,{method:req.method,headers:req.headers,body:chunks.length?Buffer.concat(chunks):undefined});
+      const reply=await idp.handle(request);
+      res.writeHead(reply.status,Object.fromEntries(reply.headers));
+      res.end(Buffer.from(await reply.arrayBuffer()));
+    } catch {res.writeHead(503);res.end();}
+  });
+  const idpPort=await start(idpServer);
+  const idpTransport=fixedPrivateTransport({origin:accountIssuer,address:'127.0.0.1',port:idpPort,tls:{ca:tls.ca}});
+  t.after(async()=>{await idpTransport.close();await stop(idpServer);});
+  const file=join(tls.dir,'state.sqlite'),keys={active:'demo',keys:{demo:random()}};
+  let store=productionStore(file,keys);
+  let alive=true,name=syntheticUser.name;
+  const gateway=async(url,opts)=>{
+    assert.equal(url,'https://apex-settings.openurain.internal:19463/internal/apex-settings/v1/me'+(url.endsWith('/avatar')?'/avatar':''));
+    assert.equal(opts.headers.get('x-openurain-apex-transport'),transportProof);
+    assert.match(opts.headers.get('authorization'),/^Bearer ey/);
+    if(!alive)return new Response(null,{status:503});
+    if(url.endsWith('/avatar'))return new Response(null,{status:404});
+    if(opts.method==='PATCH')name=JSON.parse(opts.body).displayName;
+    return Response.json({sub:syntheticUser.sub,displayName:name,email:syntheticUser.email,emailVerified:true});
+  };
+  const create=()=>productionHandler({store,clientId,secret,projectId,transportProof,gatewayFetch:gateway,identityFetch:idpTransport.fetch});
+  let handle=create();
+  const ingress=privateIngress({handle:req=>handle(req),tls:{key:tls.serverKey,cert:tls.serverCert,ca:tls.ca},
+    pins:[new X509Certificate(tls.workerCert).fingerprint256.replaceAll(':','').toLowerCase()]});
+  const ingressPort=await start(ingress);
+  t.after(async()=>{await stop(ingress);store.close();});
+  const vpc={fetch:async(req)=>{
+    const url=new URL(req.url);
+    assert.equal(url.origin,privateOrigin);
+    if(url.pathname==='/account/callback'){
+      assert.deepEqual([...url.searchParams.keys()],['code','state','iss']);
+      assert.equal(url.searchParams.get('iss'),accountIssuer);
+    } else if(url.pathname==='/account' && url.search){
+      assert.equal(url.search,'?message=saved');
+    } else {
+      assert.equal(url.search,'');
+    }
+    assert.equal(req.headers.get('referer'),null);
+    assert.equal(req.headers.get('authorization'),null);
+    assert.equal(req.headers.get('x-forwarded-host'),null);
+    assert.ok(!(req.headers.get('cookie')||'').includes('analytics='));
+    const body=req.body?Buffer.from(await req.arrayBuffer()):null;
+    const headers=Object.fromEntries(req.headers);
+    headers.host=url.host;
+    if(body)headers['content-length']=String(body.length);
+    return new Promise((resolve,reject)=>{
+      const out=httpsRequest({hostname:'127.0.0.1',servername:url.hostname,port:ingressPort,method:req.method,
+        path:url.pathname+url.search,headers,ca:tls.ca,cert:tls.workerCert,key:tls.workerKey,agent:false},incoming=>{
+        const chunks=[];
+        incoming.on('data',chunk=>chunks.push(chunk));
+        incoming.on('end',()=>{
+          const responseHeaders=new Headers();
+          for(let i=0;i<incoming.rawHeaders.length;i+=2)responseHeaders.append(incoming.rawHeaders[i],incoming.rawHeaders[i+1]);
+          resolve(new Response(Buffer.concat(chunks),{status:incoming.statusCode,headers:responseHeaders}));
+        });
+      });
+      out.on('error',reject);out.end(body);
+    });
+  }};
+  const edge={APEX_ACCOUNT_BRIDGE:{fetch:req=>worker.fetch(req,{APEX_BFF_ORIGIN:vpc})}};
+  const get=(path,cookie)=>pages.fetch(makeRequest(path,{headers:{cookie:(cookie||'')+'; analytics=not_forwarded'}}),edge);
+  const post=(path,cookie,data)=>pages.fetch(makeRequest(path,{method:'POST',body:new URLSearchParams(data),headers:{
+    cookie,origin:'null','sec-fetch-site':'same-origin','sec-fetch-mode':'navigate','sec-fetch-dest':'document'
+  }}),edge);
+  const entry=await get('/account?utm_source=homepage');
+  const login=await post('/account/login',readCookie(entry,'__Host-urain-entry'),{csrf:formKey(await entry.text())});
+  assert.equal(login.status,303);
+  const authorization=await idp.handle(new Request(login.headers.get('location')));
+  const callback=new URL(authorization.headers.get('location'));
+  callback.searchParams.set('iss',accountIssuer);
+  callback.searchParams.set('session_state','fixture_ui_state');
+  const completed=await get(callback.pathname+callback.search,readCookie(login,'__Host-urain-tx'));
+  assert.equal(completed.headers.get('location'),'/account');
+  assert.equal(completed.headers.get('referrer-policy'),'no-referrer');
+  const cookie=readCookie(completed,'__Host-urain');
+  const profile=await get('/account',cookie);
+  assert.equal(profile.status,200);
+  assert.match(profile.headers.get('cache-control'),/no-store/);
+  const csrf=formKey(await profile.text());
+  assert.equal((await post('/account/profile?utm_source=account_settings',cookie,{name:'晨雨',csrf})).status,303);
+  assert.match(await (await get('/account?message=saved&utm_source=account_settings',cookie)).text(),/晨雨/);
+  store.close(); store=productionStore(file,keys); handle=create();
+  assert.deepEqual(await (await get('/account/presence?language=zh-CN',cookie)).json(),{signedIn:true});
+  assert.equal((await get('/account/sessions',cookie)).status,200);
+  assert.equal(idp.count,1);
+  assert.ok(identityRequests>=3);
+  alive=false;
+  assert.equal((await get('/account',cookie)).status,503);
+  assert.equal((await post('/account/logout',cookie,{csrf})).status,303);
+  alive=true;
+  assert.deepEqual(await (await get('/account/presence',cookie)).json(),{signedIn:false});
+});
