@@ -1,0 +1,72 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import pages,{originalVisitor} from './composition.mjs';
+import authority from './authority-worker.mjs';
+import native from './machine-worker.mjs';
+import {apexOrigin} from './bridge.mjs';
+import {authorityOrigin,machineOrigin} from './authority.mjs';
+import {authorityIngressContract,ingressKey} from './authority-ingress.mjs';
+const key=Buffer.alloc(32,7).toString('base64url');
+const env={APEX_AUTHORITY_ENABLED:'1',APEX_INGRESS_VERIFIED:'1',APEX_ACCOUNT_ISSUER_MODE:'apex',
+  APEX_AUTHORITY_INGRESS_KEY:key,APEX_AUTHORITY_WEB_CLIENT_ID:'123',APEX_AUTHORITY_NATIVE_CLIENT_ID:'456'};
+const make=(path,options={},cf={colo:'SIN'})=>Object.assign(new Request(apexOrigin+path,options),{cf});
+const discovery='/.well-known/openid-configuration';
+const login='/ui/v2/login/login';
+const post=(path,headers)=>make(path,{method:'POST',body:new URLSearchParams({csrf:'synthetic'}),headers:{origin:apexOrigin,...headers}});
+test('Pages composition is inert by default, static untouched, and refuses foreign-host authority',async()=>{
+  const assets={fetch:r=>new Response(new URL(r.url).pathname,{headers:{'cache-control':'public,max-age=300'}})};
+  const get=await pages.fetch(make('/products'),{...env,ASSETS:assets});
+  assert.equal(await get.text(),'/products');
+  assert.equal(get.headers.get('cache-control'),'public,max-age=300');
+  assert.equal((await pages.fetch(make(discovery),{ASSETS:assets})).status,404);
+  assert.equal((await pages.fetch(new Request('https://other.invalid'+discovery),env)).status,404);
+  assert.equal((await pages.fetch(make(discovery),{...env,APEX_ACCOUNT_ISSUER_MODE:undefined})).status,503);
+  assert.equal((await pages.fetch(make('/account/presence'),{ASSETS:assets})).status,200);
+});
+test('Pages accepts only canonical managed direct visitor evidence; never uses forwarding aliases',()=>{
+  const req=headers=>make(login,{headers});
+  assert.equal(originalVisitor(req({'cf-connecting-ip':'2001:0db8::1','x-forwarded-for':'192.0.2.9'})),'2001:db8::1');
+  for(const headers of [
+    {'x-forwarded-for':'192.0.2.9'}, {'cf-connecting-ip':'192.0.2.9, 192.0.2.10'},
+    {'cf-connecting-ip':'2a06:98c0:3600:0:0:0:0:0103'}, {'cf-connecting-ip':'192.0.2.9','cf-worker':'zone.invalid'},
+    {'cf-connecting-ip':'192.0.2.9','x-real-ip':'192.0.2.8'}, {'cf-connecting-ip':'192.0.2.9','cf-connecting-ipv6':'2001:db8::1'},
+  ])assert.equal(originalVisitor(req(headers)),null);
+  assert.equal(originalVisitor(make(login,{headers:{'cf-connecting-ip':'192.0.2.9'}},{colo:'SIN',worker:{upstream_zone:'example.invalid'}})),null);
+  assert.equal(originalVisitor(new Request(apexOrigin+login,{headers:{'cf-connecting-ip':'192.0.2.9'}})),null);
+});
+test('Pages signs exact body, private authority verifies it, and machine is independently scoped',async()=>{
+  const seen=[];
+  const wire={...env,APEX_AUTHORITY_ORIGIN:{async fetch(request){
+    const url=new URL(request.url);
+    assert.equal(url.origin,authorityOrigin);
+    seen.push(url.pathname);
+    for(const h of ['cf-connecting-ip','x-forwarded-for','x-real-ip','cf-worker'])assert.equal(request.headers.has(h),false);
+    if(url.pathname===login){
+      const checker=await authorityIngressContract(ingressKey(key));
+      const receipt=await checker.verify(request.headers.get('x-openurain-authority-ingress'),{
+        method:request.method,path:url.pathname,body:new Uint8Array(await request.arrayBuffer()),
+      });
+      assert.equal(receipt?.ip,'192.0.2.9');
+      return new Response('<form></form>',{headers:{'content-type':'text/html','content-security-policy':"frame-ancestors 'none'"}});
+    }
+    return Response.json({issuer:apexOrigin});
+  }},APEX_OIDC_MACHINE_ORIGIN:{fetch(request){
+    assert.equal(request.url,machineOrigin+'/oauth/v2/revoke');
+    assert.equal(request.headers.has('cookie'),false);
+    assert.equal(request.headers.has('x-openurain-authority-ingress'),false);
+    seen.push('native revoke');
+    return new Response('');
+  }}};
+  const options={...env,APEX_AUTHORITY_RELAY:{fetch:r=>authority.fetch(r,wire)},APEX_MACHINE_RELAY:{fetch:r=>native.fetch(r,wire)}};
+  assert.equal((await pages.fetch(make(discovery),options)).status,200);
+  assert.equal((await pages.fetch(post(login,{'cf-connecting-ip':'192.0.2.9','x-openurain-authority-ingress':'untrusted','x-forwarded-for':'192.0.2.10'}),options)).status,200);
+  assert.equal((await pages.fetch(post(login,{}),options)).status,403);
+  assert.equal((await pages.fetch(post(login,{'cf-connecting-ip':'192.0.2.9'}),{...options,APEX_INGRESS_VERIFIED:'0'})).status,503);
+  assert.equal((await native.fetch(new Request(machineOrigin+login,{method:'POST'}),wire)).status,404);
+  assert.equal((await authority.fetch(new Request(authorityOrigin+'/oauth/v2/revoke',{method:'POST'}),wire)).status,404);
+  assert.equal((await authority.fetch(new Request(authorityOrigin+login,{method:'POST',headers:{origin:apexOrigin},
+    body:new URLSearchParams({csrf:'synthetic'})}),wire)).status,503);
+  const revoke={method:'POST',body:new URLSearchParams({client_id:'456',token:'synthetic',token_type_hint:'refresh_token'})};
+  assert.equal((await pages.fetch(make('/oauth/v2/revoke',revoke),options)).status,200);
+  assert.deepEqual(seen,[discovery,login,'native revoke']);
+});

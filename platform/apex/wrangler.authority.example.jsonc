@@ -1,0 +1,11 @@
+{
+  "name": "openurain-apex-authority-relay",
+  "main": "./authority-worker.mjs",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {"enabled": false},
+  "vpc_services": [
+    {"binding": "APEX_AUTHORITY_ORIGIN", "service_id": "REPLACE_WITH_AUTHORITY_VPC_SERVICE_UUID"}
+  ]
+}

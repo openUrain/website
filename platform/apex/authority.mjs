@@ -1,4 +1,4 @@
-// WIP only: intentionally not imported by the Pages entry or by the settings bridge.
+// Included only in the distinct opt-in composition; default Pages/settings builds do not import this.
 import {apexOrigin,boundedBody,responseFailure} from './bridge.mjs';
 export const authorityOrigin='https://apex-authority.openurain.internal:19553';
 export const authorityBinding='APEX_AUTHORITY_ORIGIN';
@@ -160,10 +160,12 @@ function relay(response,path,method) {
   if(redirect)void response.body?.cancel().catch(()=>{});
   return new Response(redirect?null:response.body,{status,headers});
 }
-// trustedIngress is not a request header. The future Pages caller must capture the
-// original edge IP before any subrequest and independently produce an authenticated,
-// short-lived transport envelope. Account must verify it on pinned mTLS; no direct callers.
-export async function forwardAuthority(request,env,{trustedIngress,ingressVerifier}={}) {
+// Only the managed opt-in Pages caller signs; a dedicated Worker verifies the marker
+// and Account must enforce mTLS and consume the exact bound nonce. No direct callers.
+export const authorityPaths=Object.freeze([...entries.keys()]);
+export const isSignedAuthorityPath=path=>isLogin(path)&&Object.hasOwn(entries.get(path)??{},'POST');
+export const isMachineAuthorityPath=isMachine;
+export async function forwardAuthority(request,env,{trustedIngress,ingressVerifier,signIngress}={}) {
   const url=new URL(request.url), route=entries.get(url.pathname);
   if(url.origin!==apexOrigin||url.username||url.password||url.hash||!route)return responseFailure(404);
   if(!Object.hasOwn(route,request.method))return responseFailure(405);
@@ -185,8 +187,9 @@ export async function forwardAuthority(request,env,{trustedIngress,ingressVerifi
       (origin==='null'&&site==='same-origin'&&headers.get('sec-fetch-mode')==='navigate'&&
        headers.get('sec-fetch-dest')==='document')))return responseFailure(403);
     if(isLogin(url.pathname)){
-      if(typeof trustedIngress!=='string'||!/^[A-Za-z0-9_.-]{48,512}$/.test(trustedIngress)||
-        typeof ingressVerifier?.verify!=='function')return responseFailure(503);
+      if(typeof signIngress!=='function'&&
+        (typeof trustedIngress!=='string'||!/^[A-Za-z0-9_.-]{48,512}$/.test(trustedIngress)||
+        typeof ingressVerifier?.verify!=='function'))return responseFailure(503);
     }
     const media=request.headers.get('content-type')?.split(';')[0];
     if(media!=='application/x-www-form-urlencoded')return responseFailure(415);
@@ -195,7 +198,10 @@ export async function forwardAuthority(request,env,{trustedIngress,ingressVerifi
     if(!body.byteLength)return responseFailure(400);
     if(isLogin(url.pathname)){
       try {
-        if(!await ingressVerifier.verify(trustedIngress,{method:request.method,path:url.pathname,body}))return responseFailure(503);
+        const facts={method:request.method,path:url.pathname,body};
+        if(typeof signIngress==='function')trustedIngress=await signIngress(facts);
+        else if(!await ingressVerifier.verify(trustedIngress,facts))return responseFailure(503);
+        if(typeof trustedIngress!=='string'||!/^[A-Za-z0-9_.-]{48,512}$/.test(trustedIngress))return responseFailure(503);
       } catch { return responseFailure(503); }
       headers.set('x-openurain-authority-ingress',trustedIngress);
     }
