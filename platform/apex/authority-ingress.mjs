@@ -2,7 +2,7 @@
 // A future trusted Pages-entry adapter must capture the managed public ingress IP,
 // then invoke the signer and send ONLY via the dedicated, pinned authority transport.
 const purpose='openurain:apex-account-authority:ingress:v1';
-const signedPath='/ui/v2/login/login';
+const signedPaths=new Set(['/ui/v2/login/login','/ui/v2/login/recovery','/ui/v2/login/reset-password']);
 const chars=/^[A-Za-z0-9_-]+$/;
 const enc=new TextEncoder();
 const utf8=new TextDecoder('utf-8',{fatal:true});
@@ -32,20 +32,23 @@ async function bodyDigest(body){
   if(!(body instanceof Uint8Array)||!body.byteLength||body.byteLength>16384)throw Error('bounded body required');
   return b64(new Uint8Array(await crypto.subtle.digest('SHA-256',body)));
 }
-export async function authorityIngressContract(key,{now=()=>Math.floor(Date.now()/1000)}={}){
+export async function authorityIngressContract(key,{now=()=>Math.floor(Date.now()/1000),host='openurain.com',lab=false}={}){
+  if((!lab && host!=='openurain.com') ||
+    (lab && !/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.invalid(?::[0-9]{2,5})?$/.test(host)) ||
+    new URL('https://'+host).host!==host)throw Error('invalid ingress public host');
   if(!(key instanceof Uint8Array)||key.byteLength!==32)throw Error('dedicated ingress key required');
   const mac=await crypto.subtle.importKey('raw',key,{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
   return {
     async sign({trustedIp,method,path,body}){
       const ip=canonicalIngressIp(trustedIp),issued=now();
-      if(!ip||method!=='POST'||path!==signedPath||!Number.isSafeInteger(issued))throw Error('unsupported ingress');
+      if(!ip||method!=='POST'||!signedPaths.has(path)||!Number.isSafeInteger(issued))throw Error('unsupported ingress');
       const nonce=b64(crypto.getRandomValues(new Uint8Array(16)));
-      const payload=b64(enc.encode(JSON.stringify([1,purpose,ip,method,path,issued,await bodyDigest(body),nonce])));
+      const payload=b64(enc.encode(JSON.stringify([1,purpose,host,ip,method,path,issued,await bodyDigest(body),nonce])));
       const signature=b64(new Uint8Array(await crypto.subtle.sign('HMAC',mac,signedBytes(payload))));
       return payload+'.'+signature;
     },
     async verify(envelope,{method,path,body}){
-      if(typeof envelope!=='string'||envelope.length>512||method!=='POST'||path!==signedPath)return null;
+      if(typeof envelope!=='string'||envelope.length>512||method!=='POST'||!signedPaths.has(path))return null;
       try{
         const parts=envelope.split('.');
         if(parts.length!==2||from64(parts[1]).byteLength!==32)return null;
@@ -53,9 +56,9 @@ export async function authorityIngressContract(key,{now=()=>Math.floor(Date.now(
         const bytes=from64(payload);
         if(!await crypto.subtle.verify('HMAC',mac,from64(tag),signedBytes(payload)))return null;
         const fields=JSON.parse(utf8.decode(bytes));
-        if(!Array.isArray(fields)||fields.length!==8)return null;
-        const [version,aud,ip,m,p,issued,bodySha,nonce]=fields,clock=now();
-        if(version!==1||aud!==purpose||m!==method||p!==path||!ip||canonicalIngressIp(ip)!==ip||
+        if(!Array.isArray(fields)||fields.length!==9)return null;
+        const [version,aud,publicHost,ip,m,p,issued,bodySha,nonce]=fields,clock=now();
+        if(version!==1||aud!==purpose||publicHost!==host||m!==method||p!==path||!ip||canonicalIngressIp(ip)!==ip||
           !Number.isSafeInteger(issued)||!Number.isSafeInteger(clock)||issued>clock+3||clock-issued>30||
           from64(nonce).byteLength!==16||bodySha!==await bodyDigest(body))return null;
         return {ip,issued,nonce};

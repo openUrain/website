@@ -45,8 +45,8 @@ export function productionHandler({store,clientId,secret,projectId,identityFetch
     catch(error){return responseFailure(error instanceof Expired?401:503);}
   };
 }
-export function privateIngress({handle,tls,pins}) {
-  if(![1,2].includes(pins?.length)||!pins.every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x))||
+export function privateIngress({handle,tls,pins,issuer=accountIssuer}) {
+  if(![accountIssuer,apexOrigin].includes(issuer)||![1,2].includes(pins?.length)||!pins.every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x))||
     !tls.ca||!tls.key||!tls.cert)throw Error('ingress mTLS not configured');
   const fingerprints=pins.map(x=>Buffer.from(x,'hex'));
   const target=new URL(privateOrigin);
@@ -68,7 +68,7 @@ export function privateIngress({handle,tls,pins}) {
       const url=new URL(apexOrigin+req.url);
       if(url.pathname!==req.url.split('?')[0]||!isAccountPath(url.pathname))return await send(responseFailure(404));
       if(!supportsRequest(url.pathname,req.method))return await send(responseFailure(405));
-      url.search=cleanAccountQuery(url,req.method);
+      url.search=cleanAccountQuery(url,req.method,issuer);
       const headers=accountHeaders(new Headers(req.headers));
       let body;
       if(req.method==='POST'){

@@ -1,11 +1,11 @@
 # 主域认证入口：隔离接口候选（不接线）
 
-本目录新增候选转发器，不被 Pages、现有账号设置 BFF 或任一构建入口引用，也不生成新路由。默认构建、官网按钮、静态产品和现网不变。请勿把这里的 mock 通过当作 Cloudflare、OVH 或正式登录验收。
+新增的 Authority 转发器不被 Pages、账号设置 BFF 或现有构建引用，不生成公开路由。官网默认构建、按钮、产品、线上配置不变。设置 BFF 可由两跳显式选 `APEX_ACCOUNT_ISSUER_MODE=apex`，未设置仍旧；私网 ingress 和 OIDC handler 需要在独立测试栈选同一个固定 issuer。启动环境仍未接线，不能把本地 opt-in 当部署。
 
-- 假设的独立 Authority VPC 目标为 `https://apex-authority.openurain.internal:19553`，尚未注册或证书验收。需要 `APEX_AUTHORITY_ORIGIN` 专用服务与固定端口、独立 CA 和双向 TLS。已有 `APEX_BFF_ORIGIN` / 19453 只用于账号设置，两个传输入口不可混用。
-- 精确候选依据已观察的隔离轨迹：GET discovery、keys、authorize、Login V2 login 和 callback；POST Login V2 login、Native token／revoke。Native Web 两个客户端须要求不同、精确注册的回调（主站 /account/callback、环回 18711 /callback）。Native grant 支持认证码和 refresh；回调参数、请求表单、响应 Location 与 cookie 均限定。UserInfo 和服务 introspection 保持私网；不开放 console、Ops、管理、通用 Assets，也未接线注册、恢复或 Login V2 基路径。
-- 唯有真实 Pages 入口可在建立任何子请求前捕获 Cloudflare 提供的原访客 IP；晚到的 CF-Connecting-IP、XFF 和任一客户端自带内链头均不作来源。当前代码不捕获真实 IP，也不信任任何请求内签名标记。
-- 测试契约通过独立 32-byte key、HMAC-SHA-256 验证专用途境、规范 IP、准确 method/path、毫秒钟之外的 30 秒窗口、16-byte nonce、精确表单字节 SHA-256。Wire 值不作日志/指标标签；用 Envelope 前须证明 Pages→专用 Worker→私网 Authority 的独立授权，并在 Account 按同一格式重新验签、按策略原子消耗 nonce/防重放，才将规范 IP 用于限流和 Turnstile。当前 receiver nonce 状态未实现，不能启用。注册依旧关闭。
-- 新路由需要单独验收真实 Cloudflare 入口、19553 mTLS/凭据轮换、主域 Chromium 密码、元刷新交接、旧客户端兼容，及 Pages/Worker/Tunnel/OVH 去日志。此处的开关与两个 client_id 只是 fixture 接口，暂无部署参数。
+- 假设的专用 authority 目标 `https://apex-authority.openurain.internal:19553` (`APEX_AUTHORITY_ORIGIN`) 仅接浏览器登录、获准的 recovery/reset 及精确前端协议端点；Native token/revoke 只到另一目标 `https://apex-oidc.openurain.internal:19653` (`APEX_OIDC_MACHINE_ORIGIN`)，不回退到 19553。均需单独权限、固定 SNI/私网双向 TLS；已有 `APEX_BFF_ORIGIN` / 19453 只做设置。
+- 审查表只含已在隔离轨迹看到的 GET discovery、keys、authorize、Login V2 login/callback/recovery/reset，以及 POST Login V2 login/recovery/reset 和 Native token/revoke。两个客户端须不同、精确配置，分别回调主站 /account/callback 与环回 18711 /callback。没有 OAuth/登录通配符、老外域 Avatar 回调、公开 UserInfo 或服务 introspection、console、Ops、管理、Assets、注册/邀请路径。仅使用隔离测试时的临时客户端 ID。
+- 只有可信 Pages 入口可在任何 Worker 子请求前捕获 Cloudflare 管理的真实访客 IP。迟到的 CF-Connecting-IP、XFF 和客户端标记不可信。当前没有实现真实采集或生产验签接线；缺少可信短命标记拒绝带 IP 限额的表单。
+- 传输标记名 `X-OpenUrain-Authority-Ingress`，值为 `base64url(payload).base64url(HMAC-SHA256(key, domain+"."+base64url(payload)))`，domain 固定 `openurain:apex-account-authority:ingress:v1`。payload 为紧凑 UTF-8 JSON 数组 `[1,domain,canonicalHost,canonicalIp,method,path,issuedAtUnixSec,encodedSHA256Body,encodedNonce16B]`。签名密钥必须独立 32 字节，限制 30 秒，未来偏差最多 3 秒，exact body 上限 16 KiB。只对本地定义三个浏览器 POST 生效（生产只接受 openurain.com，隔离可显式使用 .invalid）。禁止将标记、IP、JWT、cookie、URL 查询或表单录入日志。Account 端还必须在专用 mTLS 上验签并按策略原子检查 nonce，才可信任 IP；当前接收端、本机 Wrangler 合体以及真实原访客 IP 未验证，注册保持关闭。
+- 尚需真实 Chrome 同源密码、元刷新交接和 callback，真实 Pages→独立两服务→mTLS、账户 IP 限额、查询无日志、Native 看不到浏览器 cookie，故障回退验收。不要代替这些验收发布。
 
-本地测试：Node 24，`node --test platform/apex/authority.test.mjs`。正常 `npm run build` 仍应无 _worker.js 和 _routes.json。
+本地测试：Node 24，`node --test platform/apex/authority.test.mjs`。默认 `npm run build` 无 _worker.js/_routes.json 且旧按钮不变。

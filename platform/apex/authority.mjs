@@ -2,6 +2,8 @@
 import {apexOrigin,boundedBody,responseFailure} from './bridge.mjs';
 export const authorityOrigin='https://apex-authority.openurain.internal:19553';
 export const authorityBinding='APEX_AUTHORITY_ORIGIN';
+export const machineOrigin='https://apex-oidc.openurain.internal:19653';
+export const machineBinding='APEX_OIDC_MACHINE_ORIGIN';
 const LOGIN='/ui/v2/login';
 const DISCOVERY='/.well-known/openid-configuration', JWKS='/oauth/v2/keys', AUTHORIZE='/oauth/v2/authorize';
 const TOKEN='/oauth/v2/token', REVOKE='/oauth/v2/revoke';
@@ -15,7 +17,9 @@ const MAX_BODY=16*1024, MAX_QUERY=8192;
 // The table is static; no environment-configured paths or request-controlled routing.
 // Native, recovery, and continuation rows are deliberately added only with trace evidence.
 const entries=new Map([
-  [LOGIN+'/login',{GET:new Set(['authRequest']),POST:new Set()}],
+  [LOGIN+'/login',{GET:new Set(['authRequest','notice']),POST:new Set()}],
+  [LOGIN+'/recovery',{GET:new Set(['authRequest']),POST:new Set()}],
+  [LOGIN+'/reset-password',{GET:new Set(['authRequest']),POST:new Set()}],
   [LOGIN+'/callback',{GET:new Set(['ticket'])}],
   [DISCOVERY,{GET:new Set()}],
   [JWKS,{GET:new Set()}],
@@ -24,16 +28,18 @@ const entries=new Map([
   [REVOKE,{POST:new Set()}],
 ]);
 const navigation=new Map([
-  [LOGIN+'/login',new Set(['authRequest'])],
+  [LOGIN+'/login',new Set(['authRequest','notice'])],
 ]);
 const proofQuery=new Set(['code','state','iss']);
-const isLogin=path=>path===LOGIN||path.startsWith(LOGIN+'/');
+const isLogin=path=>path.startsWith(LOGIN+'/');
+const isMachine=path=>path===TOKEN||path===REVOKE;
+const loginNotices=new Set(['verified','password_reset','logged_out']);
 const cookieValue=/^[A-Za-z0-9%._~:@+-]{0,4096}$/;
 function filteredQuery(source,allow) {
   if(source.search.length>MAX_QUERY)throw Error('query length');
   const q=new URLSearchParams();
   for(const [key,value] of source.searchParams) {
-    if(!allow.has(key))continue;
+    if(!allow.has(key)||(key==='notice'&&!loginNotices.has(value)))continue;
     if(q.has(key)||!value||value.length>4096||/[\r\n]/.test(value))throw Error('query value');
     q.append(key,value);
   }
@@ -95,7 +101,9 @@ function safeLocation(value,path,method) {
   if(url.origin!==apexOrigin)throw Error('location authority');
   if(path===LOGIN+'/login' && method==='POST' && url.pathname==='/account' && !url.search)return '/account';
   const keys=navigation.get(url.pathname);
-  if(!keys || path!==AUTHORIZE)throw Error('location authority');
+  const resetRedirect=method==='POST'&&path===LOGIN+'/reset-password'&&url.pathname===LOGIN+'/login'&&
+    url.searchParams.get('notice')==='password_reset';
+  if(!keys || !(path===AUTHORIZE||resetRedirect))throw Error('location authority');
   url.search=filteredQuery(url,keys);
   return url.pathname+url.search;
 }function nativeBody(path,bytes,env) {
@@ -139,7 +147,9 @@ export async function forwardAuthority(request,env,{trustedIngress,ingressVerifi
   const url=new URL(request.url), route=entries.get(url.pathname);
   if(url.origin!==apexOrigin||url.username||url.password||url.hash||!route)return responseFailure(404);
   if(!Object.hasOwn(route,request.method))return responseFailure(405);
-  if(env?.APEX_AUTHORITY_ENABLED!=='1'||!env[authorityBinding]?.fetch)return responseFailure(503);
+  const machine=isMachine(url.pathname);
+  const binding=env?.[machine?machineBinding:authorityBinding];
+  if(env?.APEX_AUTHORITY_ENABLED!=='1'||!binding?.fetch)return responseFailure(503);
   let query,cookies;
   try { query=filteredQuery(url,route[request.method]);cookies=isLogin(url.pathname)?requestCookies(request.headers.get('cookie')):''; }
   catch { return responseFailure(400); }
@@ -172,9 +182,9 @@ export async function forwardAuthority(request,env,{trustedIngress,ingressVerifi
     if(!isLogin(url.pathname)&&(origin!==null||site!==null||!nativeBody(url.pathname,body,env)))return responseFailure(400);
   }
   try {
-    const target=new URL(authorityOrigin);
+    const target=new URL(machine?machineOrigin:authorityOrigin);
     target.pathname=url.pathname;target.search=query;
-    return relay(await env[authorityBinding].fetch(new Request(target,{method:request.method,headers,body,
+    return relay(await binding.fetch(new Request(target,{method:request.method,headers,body,
       redirect:'manual',signal:AbortSignal.timeout(15000)})),url.pathname,request.method);
   } catch { return responseFailure(503); }
 }

@@ -1,6 +1,11 @@
 // Cloudflare Pages advanced-mode entry and shared runtime policy for the dedicated Worker.
 export const apexOrigin='https://openurain.com';
 export const accountIssuer='https://account.openurain.com';
+export function settingsIssuer(mode) {
+  if(mode===undefined||mode==='legacy')return accountIssuer;
+  if(mode==='apex')return apexOrigin;
+  throw Error('unknown settings issuer mode');
+}
 export const privateOrigin='https://apex-bff.openurain.internal:19453';
 const getPaths=['/account','/account/','/account/security','/account/sessions','/account/presence','/account/callback'];
 const formPaths=['/account/login','/account/profile','/account/logout','/account/revoke-others'];
@@ -51,7 +56,7 @@ const profileMessages=new Set(['saved','uploaded','logout','expired','failed','i
 function messageFor(path,message) {
   return (path==='/account' && profileMessages.has(message)) || (path==='/account/sessions' && message==='revoked');
 }
-export function cleanAccountQuery(url,method) {
+export function cleanAccountQuery(url,method,issuer=accountIssuer) {
   if(method!=='GET')return '';
   const query=url.searchParams;
   if(url.pathname!=='/account/callback') {
@@ -65,13 +70,13 @@ export function cleanAccountQuery(url,method) {
   const code=query.get('code'),state=query.get('state'),iss=query.get('iss');
   if(query.getAll('code').length!==1 || !/^[\x20-\x7e]{1,4096}$/.test(code||'') ||
      query.getAll('state').length!==1 || !/^[A-Za-z0-9_-]{32,128}$/.test(state||'')||
-     (iss!==null && (query.getAll('iss').length!==1 || iss!==accountIssuer)) ||
+     (iss!==null && (query.getAll('iss').length!==1 || iss!==issuer)) ||
      query.has('id_token') || query.has('access_token'))return 'error=server_error';
   const result=new URLSearchParams({code,state});
   if(iss!==null)result.set('iss',iss);
   return result.toString();
 }
-function allowedLocation(location,path) {
+function allowedLocation(location,path,issuer) {
   if(typeof location!=='string'||location.length>8192 || /[\\\r\n]/.test(location))return false;
   if(location.startsWith('/account')) {
     const url=new URL(location,apexOrigin);
@@ -79,10 +84,10 @@ function allowedLocation(location,path) {
       !url.hash && (!url.search || (url.searchParams.size===1 && messageFor(url.pathname,url.searchParams.get('message'))));
   }
   const url=new URL(location);
-  return path==='/account/login' && url.origin===accountIssuer && url.pathname==='/oauth/v2/authorize' &&
+  return path==='/account/login' && url.origin===issuer && url.pathname==='/oauth/v2/authorize' &&
     !url.username&&!url.password&&!url.hash&&url.searchParams.get('redirect_uri')===apexOrigin+'/account/callback';
 }
-function outgoing(response,path) {
+function outgoing(response,path,issuer) {
   const headers=new Headers({'cache-control':'private, no-store','referrer-policy':'no-referrer'});
   if(![200,303,400,401,403,404,405,413,415,429,503].includes(response.status))throw Error('unexpected upstream status');
   for(const key of responseHeaders)if(response.headers.has(key))headers.set(key,response.headers.get(key));
@@ -93,19 +98,19 @@ function outgoing(response,path) {
   }
   const location=response.headers.get('location');
   if(response.status===303) {
-    if(!allowedLocation(location,path))throw Error('unexpected upstream redirect');
+    if(!allowedLocation(location,path,issuer))throw Error('unexpected upstream redirect');
     headers.set('location',location);
   } else if(location)throw Error('unexpected upstream redirect');
   return new Response(response.body,{status:response.status,headers});
 }
-export async function forwardAccount(request,binding,{target=apexOrigin}={}) {
+export async function forwardAccount(request,binding,{target=apexOrigin,issuer=accountIssuer}={}) {
   try {
     const url=new URL(request.url);
     if(url.origin!==apexOrigin||url.username||url.password||url.hash||!isAccountPath(url.pathname))
       return responseFailure(404);
     if(!supportsRequest(url.pathname,request.method))return responseFailure(405);
     if(url.search.length>8192)return responseFailure(400);
-    if(!binding?.fetch)return responseFailure(503);
+    if(!binding?.fetch||![accountIssuer,apexOrigin].includes(issuer))return responseFailure(503);
     const headers=accountHeaders(request.headers);
     let body;
     if(request.method==='POST') {
@@ -117,10 +122,10 @@ export async function forwardAccount(request,binding,{target=apexOrigin}={}) {
     }
     const cleanUrl=new URL(target);
     cleanUrl.pathname=url.pathname;
-    cleanUrl.search=cleanAccountQuery(url,request.method);
+    cleanUrl.search=cleanAccountQuery(url,request.method,issuer);
     const result=await binding.fetch(new Request(cleanUrl,{method:request.method,headers,body,redirect:'manual',
       signal:AbortSignal.timeout(20000)}));
-    return outgoing(result,url.pathname);
+    return outgoing(result,url.pathname,issuer);
   } catch { return responseFailure(503); }
 }
 export default {
@@ -132,6 +137,7 @@ export default {
       return Response.json({signedIn:false},{headers:{'cache-control':'private, no-store',
         'referrer-policy':'no-referrer','x-content-type-options':'nosniff'}});
     }
-    return forwardAccount(request,env.APEX_ACCOUNT_BRIDGE);
+    try {return forwardAccount(request,env.APEX_ACCOUNT_BRIDGE,{issuer:settingsIssuer(env.APEX_ACCOUNT_ISSUER_MODE)});}
+    catch {return responseFailure(503);}
   },
 };

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import pages,{apexOrigin,privateOrigin as settingsOrigin,paths as settingsPaths} from './bridge.mjs';
-import {authorityBinding,authorityOrigin,forwardAuthority} from './authority.mjs';
+import pages,{accountIssuer,apexOrigin,privateOrigin as settingsOrigin,paths as settingsPaths} from './bridge.mjs';
+import worker from './worker.mjs';
+import {authorityBinding,authorityOrigin,machineBinding,machineOrigin,forwardAuthority} from './authority.mjs';
 import {authorityIngressContract,canonicalIngressIp} from './authority-ingress.mjs';
 const req=(path,init)=>new Request(apexOrigin+path,init);
 const csrfCookie='__Host-ou_csrf=synthetic; Path=/; HttpOnly; SameSite=Lax; Max-Age=7200; Secure';
@@ -10,6 +11,8 @@ const h={'content-type':'text/html; charset=utf-8','content-security-policy':"de
 const cfg=fetch=>({APEX_AUTHORITY_ENABLED:'1',[authorityBinding]:{fetch}});
 test('authority is distinct, disabled by default and does not extend Pages routing',async()=>{
   assert.notEqual(authorityOrigin,settingsOrigin);
+  assert.notEqual(machineOrigin,settingsOrigin);
+  assert.notEqual(machineOrigin,authorityOrigin);
   const dead={fetch(){assert.fail('binding invoked before opt-in');}};
   assert.equal((await forwardAuthority(req('/ui/v2/login/login'),{[authorityBinding]:dead})).status,503);
   assert.equal((await forwardAuthority(req('/ui/v2/login/login'),{APEX_AUTHORITY_ENABLED:'1'})).status,503);
@@ -83,9 +86,10 @@ test('traced browser handoff and native grant/revoke use exact methods, paths an
   const webCallback=apexOrigin+'/account/callback',nativeCallback='http://127.0.0.1:18711/callback';
   let callback=webCallback;
   const calls=[];
-  const env={...cfg(async request=>{
+  const traced=async request=>{
     const url=new URL(request.url);
-    assert.equal(url.origin,authorityOrigin);
+    const machine=(url.pathname==='/oauth/v2/token'||url.pathname==='/oauth/v2/revoke');
+    assert.equal(url.origin,machine?machineOrigin:authorityOrigin);
     calls.push([request.method,url.pathname]);
     if(url.pathname==='/oauth/v2/authorize'){
       const query=url.searchParams;
@@ -103,7 +107,8 @@ test('traced browser handoff and native grant/revoke use exact methods, paths an
     assert.equal(request.headers.get('cookie'),null);
     assert.equal(request.headers.get('authorization'),null);
     return url.pathname==='/oauth/v2/token'?Response.json({token_type:'Bearer'}):new Response('',{status:200});
-  }),APEX_AUTHORITY_WEB_CLIENT_ID:wc,APEX_AUTHORITY_NATIVE_CLIENT_ID:nc};
+  };
+  const env={...cfg(traced),[machineBinding]:{fetch:traced},APEX_AUTHORITY_WEB_CLIENT_ID:wc,APEX_AUTHORITY_NATIVE_CLIENT_ID:nc};
   const params=(id,redirect)=>new URLSearchParams({client_id:id,redirect_uri:redirect,response_type:'code',
     scope:'openid profile',state:'fixture-state',nonce:'fixture-nonce',code_challenge:'A'.repeat(43),code_challenge_method:'S256',tracking:'discard'});
   for(const [id,next] of [[wc,webCallback],[nc,nativeCallback]]){
@@ -156,4 +161,60 @@ test('trusted ingress canonicalizes one literal and authenticates purpose, body,
   assert.equal((await forwardAuthority(direct,env,{trustedIngress:marker,ingressVerifier:ingress})).status,503);
   time+=31;
   assert.equal(await ingress.verify(marker,facts),null);
+});
+
+test('both settings edge hops opt in explicitly and default to the old issuer',async()=>{
+  let responseIssuer=accountIssuer, expectedIssuer=accountIssuer;
+  const privateBff={fetch:async request=>{
+    assert.equal(new URL(request.url).origin,settingsOrigin);
+    const url=new URL(request.url);
+    if(url.pathname==='/account/callback'){
+      assert.equal(url.searchParams.get('iss'),expectedIssuer);
+      return new Response(null,{status:303,headers:{location:'/account'}});
+    }
+    const authorize=new URL(responseIssuer+'/oauth/v2/authorize');
+    authorize.searchParams.set('redirect_uri',apexOrigin+'/account/callback');
+    return new Response(null,{status:303,headers:{location:authorize.href}});
+  }};
+  function edge(pagesMode,workerMode){
+    return {APEX_ACCOUNT_ISSUER_MODE:pagesMode,
+      APEX_ACCOUNT_BRIDGE:{fetch:r=>worker.fetch(r,{APEX_ACCOUNT_ISSUER_MODE:workerMode,APEX_BFF_ORIGIN:privateBff})}};
+  }
+  const login=req('/account/login',{method:'POST',body:new URLSearchParams({csrf:'fixture'})});
+  const original=await pages.fetch(login.clone(),edge(undefined,undefined));
+  assert.equal(original.status,303);
+  assert.equal(new URL(original.headers.get('location')).origin,accountIssuer);
+  responseIssuer=apexOrigin;
+  for(const modes of [['apex',undefined],[undefined,'apex'],['other','apex']])
+    assert.equal((await pages.fetch(login.clone(),edge(...modes))).status,503);
+  const upgraded=await pages.fetch(login,edge('apex','apex'));
+  assert.equal(upgraded.status,303);
+  assert.equal(new URL(upgraded.headers.get('location')).origin,apexOrigin);
+  expectedIssuer=apexOrigin;
+  const params=new URLSearchParams({code:'synthetic',state:'A'.repeat(32),iss:apexOrigin});
+  assert.equal((await pages.fetch(req('/account/callback?'+params),edge('apex','apex'))).status,303);
+});
+test('recovery is signed independently of login; invite signup and native fallback stay closed',async()=>{
+  const ingress=await authorityIngressContract(crypto.getRandomValues(new Uint8Array(32)));
+  const form=new URLSearchParams({csrf:'fixture',email:'fixture@example.invalid'});
+  const body=new TextEncoder().encode(form.toString());
+  const paths=['/ui/v2/login/recovery','/ui/v2/login/reset-password'];
+  for(const path of paths){
+    const marker=await ingress.sign({trustedIp:'2001:db8::1',method:'POST',path,body});
+    const env=cfg(async request=>{
+      assert.equal(request.url,authorityOrigin+path);
+      assert.equal(request.headers.get('x-openurain-authority-ingress'),marker);
+      assert.equal(await request.text(),form.toString());
+      return path.endsWith('/reset-password')
+        ?new Response(null,{status:302,headers:{location:'/ui/v2/login/login?notice=password_reset'}})
+        :new Response('<form></form>',{headers:h});
+    });
+    const r=await forwardAuthority(req(path,{method:'POST',headers:{origin:apexOrigin},body:form}),
+      env,{trustedIngress:marker,ingressVerifier:ingress});
+    assert.equal(r.status,path.endsWith('/reset-password')?302:200);
+  }
+  const reject=cfg(()=>assert.fail('native machine request or registration reached credential service'));
+  assert.equal((await forwardAuthority(req('/oauth/v2/token',{method:'POST',body:new URLSearchParams({grant_type:'refresh_token'})}),reject)).status,503);
+  assert.equal((await forwardAuthority(req('/ui/v2/login/register'),reject)).status,404);
+  await assert.rejects(ingress.sign({trustedIp:'192.0.2.55',method:'POST',path:'/ui/v2/login/register',body}));
 });
