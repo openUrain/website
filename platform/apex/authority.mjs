@@ -35,6 +35,7 @@ const proofQuery=new Set(['code','state','iss']);
 const isLogin=path=>path.startsWith(LOGIN+'/');
 const isMachine=path=>path===TOKEN||path===REVOKE;
 const loginNotices=new Set(['verified','password_reset','logged_out']);
+const vendorAgentValue=/^(?:[A-Za-z0-9_-]{4}){0,64}(?:[A-Za-z0-9_-]{2}==|[A-Za-z0-9_-]{3}=)?$/;
 const cookieValue=/^[A-Za-z0-9%._~:@+-]{0,4096}$/;
 function filteredQuery(source,allow) {
   if(source.search.length>MAX_QUERY)throw Error('query length');
@@ -147,7 +148,7 @@ function relay(response,path,method) {
     for(const cookie of cookies){
       const pair=cookie.split(';',1)[0], pos=pair.indexOf('=');
       if(pos>0&&pair.slice(0,pos)===VENDOR_AGENT&&(((path===DISCOVERY||path===JWKS)&&status===200)||(path===AUTHORIZE&&redirect))){
-        if(seenAgent||!cookieValue.test(pair.slice(pos+1)))throw Error('invalid vendor cookie');
+        if(seenAgent||pos===pair.length-1||!vendorAgentValue.test(pair.slice(pos+1)))throw Error('invalid vendor cookie');
         seenAgent=true;
         continue; // Deliberately never store or forward this vendor cookie.
       }

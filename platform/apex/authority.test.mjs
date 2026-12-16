@@ -84,7 +84,8 @@ test('ZITADEL protocol redirect bodies are discarded without relaxing rendered H
   const discovery='/.well-known/openid-configuration';
   const authorize='/oauth/v2/authorize?'+new URLSearchParams({client_id:'123',redirect_uri:apexOrigin+'/account/callback',
     response_type:'code',scope:'openid',state:'synthetic',nonce:'synthetic',code_challenge:'A'.repeat(43),code_challenge_method:'S256'});
-  const vendor='__Host-zitadel.useragent=synthetic%3Acookie; Path=/; Secure; HttpOnly; SameSite=None';
+  const vendor='__Host-zitadel.useragent='+('A'.repeat(187)+'=')+'; Path=/; Secure; HttpOnly; SameSite=None';
+  const invalidCookie=value=>'__Host-zitadel.useragent='+value+'; Path=/; Secure; HttpOnly; SameSite=None';
   const valid='/ui/v2/login/login?authRequest=fixture';
   const reply=async(path,body,status,headers,cookies=[vendor])=>{
     const outbound=new Headers(headers);
@@ -121,6 +122,12 @@ test('ZITADEL protocol redirect bodies are discarded without relaxing rendered H
     ['/ui/v2/login/login',200,h,[vendor]],
     ['/ui/v2/login/recovery',200,{'content-type':'text/html'},[]],
   ])assert.equal((await reply(route,'synthetic',status,headers,cookies)).status,503);
+  for(const value of ['AA=A','AAA==','AAAA=','A===','', 'A'.repeat(264)]){
+    assert.equal((await reply(authorize,'synthetic',302,{location:valid},[invalidCookie(value)])).status,503);
+  }
+  assert.equal((await reply('/ui/v2/login/login','synthetic',200,h,[
+    '__Host-ou_csrf=AAA=; Path=/; HttpOnly; SameSite=Lax; Max-Age=7200; Secure',
+  ])).status,503);
 });
 
 // Uses only fixed synthetic identities and public OAuth shapes; never connects to a real provider.
