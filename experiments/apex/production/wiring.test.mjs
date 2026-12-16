@@ -18,12 +18,12 @@ const formKey=body=>body.match(/name="csrf" value="([^"]+)"/)[1];
 const makeRequest=(path,opts)=>new Request(apexOrigin+path,opts);
 const start=server=>new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',()=>resolve(server.address().port)));
 const stop=server=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});
-async function certs(t){
+async function certs(t,authority=accountIssuer){
   const dir=await mkdtemp(join(tmpdir(),'apex-wiring-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
   const ssl=(...args)=>execFileSync('openssl',args,{cwd:dir,stdio:'ignore'});
   ssl('req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=Apex Test CA','-keyout','ca.key','-out','ca.crt');
-  for(const [filename,cn] of [['server','apex-bff.openurain.internal'],['idp','account.openurain.com'],['worker','Apex Fixture Worker']]){
+  for(const [filename,cn] of [['server','apex-bff.openurain.internal'],['idp',new URL(authority).hostname],['worker','Apex Fixture Worker']]){
     ssl('req','-newkey','rsa:2048','-nodes','-subj','/CN='+cn,'-keyout',filename+'.key','-out',filename+'.csr',
       ...(filename==='worker'?[]:['-addext','subjectAltName=DNS:'+cn]));
     ssl('x509','-req','-in',filename+'.csr','-CA','ca.crt','-CAkey','ca.key','-CAcreateserial','-days','1',
@@ -153,4 +153,62 @@ test('Pages service fetch and one VPC target reach real private mTLS + canonical
   assert.equal((await post('/account/logout',cookie,{csrf})).status,303);
   alive=true;
   assert.deepEqual(await (await get('/account/presence',cookie)).json(),{signedIn:false});
+});
+
+// This test bypasses the unchanged Pages bridge on purpose: no new public routes.
+test('exact apex issuer can complete the private Web flow without changing the legacy default',async t=>{
+  const tls=await certs(t,apexOrigin);
+  const clientId='800124',projectId='700124',secret='fixture-_'+random(),transportProof=random();
+  const idp=await fakeIssuer(apexOrigin,{clientId,projectId,secret});
+  const calls=[];
+  const server=createServer({key:tls.idpKey,cert:tls.idpCert},async(req,res)=>{
+    try {
+      assert.equal(req.headers.host,'openurain.com');
+      assert.equal(req.socket.servername,'openurain.com');
+      assert.equal(req.headers.cookie,undefined);
+      const method=req.method,path=req.url;
+      assert.ok(['POST /oauth/v2/token','GET /oauth/v2/keys','GET /oidc/v1/userinfo'].includes(method+' '+path));
+      calls.push(method+' '+path);
+      const chunks=[]; for await(const chunk of req)chunks.push(chunk);
+      const reply=await idp.handle(new Request(apexOrigin+path,{method,headers:req.headers,body:chunks.length?Buffer.concat(chunks):undefined}));
+      res.writeHead(reply.status,Object.fromEntries(reply.headers));
+      res.end(Buffer.from(await reply.arrayBuffer()));
+    } catch {res.writeHead(503);res.end();}
+  });
+  const port=await start(server), transport=fixedPrivateTransport({origin:apexOrigin,address:'127.0.0.1',port,tls:{ca:tls.ca}});
+  const store=productionStore(join(tls.dir,'apex.sqlite'),{active:'demo',keys:{demo:random()}});
+  t.after(async()=>{await transport.close();await stop(server);store.close();});
+  const deps={store,clientId,secret,projectId,transportProof,identityFetch:transport.fetch,gatewayFetch:async(uri,options)=>{
+    assert.equal(uri,'https://apex-settings.openurain.internal:19463/internal/apex-settings/v1/me');
+    assert.match(options.headers.get('authorization'),/^Bearer ey/);
+    return Response.json({sub:syntheticUser.sub,displayName:syntheticUser.name,email:syntheticUser.email,emailVerified:true});
+  }};
+  assert.throws(()=>productionHandler({...deps,issuer:'https://unrelated.invalid'}),/invalid production issuer/);
+  const startLogin=async handler=>{
+    const entry=await handler(makeRequest('/account'));
+    const body=new URLSearchParams({csrf:formKey(await entry.text())}).toString();
+    return handler(makeRequest('/account/login',{method:'POST',body,headers:{cookie:readCookie(entry,'__Host-urain-entry'),origin:apexOrigin,
+      'content-type':'application/x-www-form-urlencoded','content-length':String(Buffer.byteLength(body))}}));
+  };
+  const old=await startLogin(productionHandler(deps));
+  assert.equal(new URL(old.headers.get('location')).origin,accountIssuer);
+  const handler=productionHandler({...deps,issuer:apexOrigin}), login=await startLogin(handler);
+  const authorize=new URL(login.headers.get('location'));
+  assert.equal(authorize.origin,apexOrigin);
+  assert.equal(authorize.pathname,'/oauth/v2/authorize');
+  assert.equal(authorize.searchParams.get('redirect_uri'),apexOrigin+'/account/callback');
+  assert.equal(authorize.searchParams.get('code_challenge_method'),'S256');
+  const idpReply=await idp.handle(new Request(authorize));
+  const callback=new URL(idpReply.headers.get('location'));
+  callback.searchParams.set('iss',apexOrigin);
+  const completed=await handler(new Request(callback,{headers:{cookie:readCookie(login,'__Host-urain-tx')}}));
+  assert.equal(completed.headers.get('location'),'/account');
+  assert.equal(completed.headers.get('referrer-policy'),'no-referrer');
+  const session=readCookie(completed,'__Host-urain');
+  assert.ok(session);
+  assert.equal((await handler(makeRequest('/account/security',{headers:{cookie:session}}))).status,200);
+  for(const expected of ['POST /oauth/v2/token','GET /oauth/v2/keys','GET /oidc/v1/userinfo'])assert.ok(calls.includes(expected));
+  const staticRoutes={ASSETS:{fetch:async () => new Response('static',{status:404})}};
+  for(const path of ['/oauth/v2/authorize','/oauth/v2/token','/ui/v2/login','/.well-known/openid-configuration'])
+    assert.equal((await pages.fetch(makeRequest(path),staticRoutes)).status,404);
 });

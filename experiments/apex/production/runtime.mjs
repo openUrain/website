@@ -18,7 +18,7 @@ export function privateIpv4(ip) {
 }
 export function fixedPrivateTransport({origin,address,port,tls}) {
   if(!privateIpv4(address)||!Number.isInteger(port)||port<1||port>65535||
-    ![accountIssuer,gatewayOrigin].includes(origin)||!tls.ca)throw Error('private transport not configured');
+    ![accountIssuer,apexOrigin,gatewayOrigin].includes(origin)||!tls.ca)throw Error('private transport not configured');
   const host=new URL(origin).hostname;
   // Transport addresses are fixed before startup; SNI, HTTP Host and issuer stay canonical.
   const connect=buildConnector({...tls,rejectUnauthorized:true,minVersion:'TLSv1.2',timeout:4000});
@@ -34,11 +34,11 @@ export function fixedPrivateTransport({origin,address,port,tls}) {
     },close:()=>dispatcher.close(),
   };
 }
-export function productionHandler({store,clientId,secret,projectId,identityFetch,gatewayFetch,transportProof}) {
+export function productionHandler({store,clientId,secret,projectId,identityFetch,gatewayFetch,transportProof,issuer=accountIssuer}) {
   if(!/^\d{1,24}$/.test(clientId||'')||!/^\d{1,24}$/.test(projectId||'')||typeof secret!=='string'||
     secret.length<24||secret===transportProof)throw Error('invalid account client');
   const accounts=settingsGateway({origin:gatewayOrigin,internalFetch:gatewayFetch,transportProof,normalize,grants:store});
-  const flow=codeFlow({clientId,secret,store,production:{projectId,identityFetch,admit:accounts.admit}});
+  const flow=codeFlow({clientId,secret,store,production:{projectId,identityFetch,admit:accounts.admit,issuer}});
   const handle=createHandler({flow,store,accounts});
   return async request=>{
     try {return await handle(request);}
