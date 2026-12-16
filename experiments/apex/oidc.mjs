@@ -21,8 +21,9 @@ export function codeFlow({clientId, secret, store, fixture, lab, production}) {
     throw Error('invalid production binding');
   const privateAuthority=lab || production;
   const origin = lab?labOrigin(lab.origin):fixture ? fixture.origin : apex;
-  const authority = lab?labOrigin(lab.issuer):fixture ? fixture.issuer : issuer;
-  if(origin===authority) throw Error('invalid laboratory');
+  const authority = lab?labOrigin(lab.issuer):fixture ? fixture.issuer : (production?.issuer ?? issuer);
+  if(production && ![issuer,apex].includes(authority)) throw Error('invalid production issuer');
+  if(origin===authority && !(production && authority===apex)) throw Error('invalid laboratory');
   const scope=privateAuthority?scopes+' urn:zitadel:iam:org:project:id:'+privateAuthority.projectId+':aud urn:zitadel:iam:org:project:id:zitadel:aud':scopes;
   if (fixture && !/^https:\/\/localhost:\d+$/.test(authority)) throw Error('invalid fixture');
   const metadata = {
