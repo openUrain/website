@@ -7,7 +7,7 @@ import {codeFlow} from '../oidc.mjs';
 import {settingsGateway,Expired} from '../settings-gateway.mjs';
 import {normalize} from '../picture.mjs';
 import {accountIssuer,apexOrigin,privateOrigin,accountHeaders,boundedBody,
-  inputLimit,isAccountPath,supportsRequest,responseFailure} from '../../../platform/apex/bridge.mjs';
+  inputLimit,isAccountPath,supportsRequest,responseFailure,cleanAccountQuery} from '../../../platform/apex/bridge.mjs';
 
 export const gatewayOrigin='https://apex-settings.openurain.internal:19463';
 export function privateIpv4(ip) {
@@ -68,6 +68,7 @@ export function privateIngress({handle,tls,pins}) {
       const url=new URL(apexOrigin+req.url);
       if(url.pathname!==req.url.split('?')[0]||!isAccountPath(url.pathname))return await send(responseFailure(404));
       if(!supportsRequest(url.pathname,req.method))return await send(responseFailure(405));
+      url.search=cleanAccountQuery(url,req.method);
       const headers=accountHeaders(new Headers(req.headers));
       let body;
       if(req.method==='POST'){

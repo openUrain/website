@@ -22,7 +22,7 @@ const mf=new Miniflare(convertV4MiniflareOptions({
     {name:'test-assets',compatibilityDate:'2026-12-16',modules:true,script:`export default {fetch(){return new Response('static',{headers:{'cache-control':'public,max-age=120'}})}}`},
     {name:'test-provider',compatibilityDate:'2026-12-16',modules:true,script:`export default {async fetch(request){
       const url=new URL(request.url);
-      if(url.origin!==${JSON.stringify(privateOrigin)} || request.headers.get('cookie')!==${JSON.stringify(name+'='+sample)} ||
+      if(url.origin!==${JSON.stringify(privateOrigin)} || url.search || request.headers.get('cookie')!==${JSON.stringify(name+'='+sample)} ||
          request.headers.has('referer') || request.headers.has('authorization'))return new Response('invalid',{status:403});
       if(url.pathname==='/account/logout'){
         if(request.method!=='POST'||(await request.text())!=='csrf=fixture')return new Response('invalid',{status:400});
@@ -39,12 +39,12 @@ try {
   const page=await mf.dispatchFetch(apexOrigin+'/products/zibblu',{headers});
   assert.equal(await page.text(),'static');
   assert.equal(page.headers.get('cache-control'),'public,max-age=120');
-  const present=await mf.dispatchFetch(apexOrigin+'/account/presence',{headers});
+  const present=await mf.dispatchFetch(apexOrigin+'/account/presence?language=zh-CN',{headers});
   assert.deepEqual(await present.json(),{signedIn:true});
   assert.match(present.headers.get('cache-control'),/no-store/);
   const anon=await mf.dispatchFetch(apexOrigin+'/account/presence');
   assert.deepEqual(await anon.json(),{signedIn:false});
-  const logout=await mf.dispatchFetch(apexOrigin+'/account/logout',{method:'POST',headers,body:'csrf=fixture',redirect:'manual'});
+  const logout=await mf.dispatchFetch(apexOrigin+'/account/logout?utm_source=account-settings',{method:'POST',headers,body:'csrf=fixture',redirect:'manual'});
   assert.equal(logout.status,303);
   assert.equal(logout.headers.get('location'),'/account?message=logout');
   assert.equal(logout.headers.get('referrer-policy'),'no-referrer');

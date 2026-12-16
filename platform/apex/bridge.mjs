@@ -47,13 +47,36 @@ export async function boundedBody(stream,limit) {
   } finally { await reader.cancel().catch(()=>{}); }
   return bytes.slice(0,size);
 }
-const sessionQuery=new Set(['saved','uploaded','revoked','logout','expired','failed','invalid','image']);
+const profileMessages=new Set(['saved','uploaded','logout','expired','failed','invalid','image']);
+function messageFor(path,message) {
+  return (path==='/account' && profileMessages.has(message)) || (path==='/account/sessions' && message==='revoked');
+}
+export function cleanAccountQuery(url,method) {
+  if(method!=='GET')return '';
+  const query=url.searchParams;
+  if(url.pathname!=='/account/callback') {
+    const status=query.get('message');
+    return query.getAll('message').length===1 && messageFor(url.pathname,status)?'message='+status:'';
+  }
+  // Retain only the fields the code flow actually validates. Provider diagnostics and arbitrary
+  // navigation hints never enter the private service; an error still clears the transaction cookie.
+  if(query.size===0)return '';
+  if(query.has('error'))return 'error=server_error';
+  const code=query.get('code'),state=query.get('state'),iss=query.get('iss');
+  if(query.getAll('code').length!==1 || !/^[\x20-\x7e]{1,4096}$/.test(code||'') ||
+     query.getAll('state').length!==1 || !/^[A-Za-z0-9_-]{32,128}$/.test(state||'')||
+     (iss!==null && (query.getAll('iss').length!==1 || iss!==accountIssuer)) ||
+     query.has('id_token') || query.has('access_token'))return 'error=server_error';
+  const result=new URLSearchParams({code,state});
+  if(iss!==null)result.set('iss',iss);
+  return result.toString();
+}
 function allowedLocation(location,path) {
   if(typeof location!=='string'||location.length>8192 || /[\\\r\n]/.test(location))return false;
   if(location.startsWith('/account')) {
     const url=new URL(location,apexOrigin);
     return url.origin===apexOrigin && ['/account','/account/sessions'].includes(url.pathname) &&
-      !url.hash && (!url.search || (url.searchParams.size===1 && sessionQuery.has(url.searchParams.get('message'))));
+      !url.hash && (!url.search || (url.searchParams.size===1 && messageFor(url.pathname,url.searchParams.get('message'))));
   }
   const url=new URL(location);
   return path==='/account/login' && url.origin===accountIssuer && url.pathname==='/oauth/v2/authorize' &&
@@ -94,7 +117,7 @@ export async function forwardAccount(request,binding,{target=apexOrigin}={}) {
     }
     const cleanUrl=new URL(target);
     cleanUrl.pathname=url.pathname;
-    cleanUrl.search=url.search;
+    cleanUrl.search=cleanAccountQuery(url,request.method);
     const result=await binding.fetch(new Request(cleanUrl,{method:request.method,headers,body,redirect:'manual',
       signal:AbortSignal.timeout(20000)}));
     return outgoing(result,url.pathname);

@@ -7,6 +7,7 @@
 ## 入口与私有连接
 
 1. `dist/_routes.json` 只列出 11 个账号路径，不用通配符。Pages 保留 `ASSETS` 静态回退；
+   只转发账户页已知结果提示和授权回调必需参数，不转发浏览器直接给出的其他查询字段。
    `APEX_ACCOUNT_BRIDGE` Service Binding 只绑到同一 Cloudflare 账户的独立 Worker。
    用 `wrangler.example.jsonc` 创建正式配置前须填写批准的 VPC Service ID。Worker 无路由、没有 workers.dev
    或预览网址；只有一个 VPC Service，无 VPC Network、通配跳转或公共来源回退。
@@ -46,7 +47,8 @@ OVH 主机的独立本地 SQLite 文件中用 WAL/事务同步，不放 NFS，�
 登录事务最多 5 分钟，网站会话不超过 30 分钟且不晚于身份令牌和访问令牌过期。
 最多 8192 会话、每账号 16 个、2048 正在进行的登录；每分钟清理。若整机恢复或丢失密钥，让用户重登，
 不恢复密钥和历史会话快照。不记录 URL 查询、Referer、访问令牌、Cookie 或资料；上线前验证 Cloudflare
-与 OVH 的现行日志和观测也不会留存这些字段。
+与 OVH 的现行日志和观测也不会留存这些字段。源码中的最小转发不等于边缘已关闭访问日志；
+需在实际 Pages、Worker、Tunnel、OVH 和审计导出设置中单独核对登录回调查询不会落盘。
 
 ## 启用与回退门禁
 

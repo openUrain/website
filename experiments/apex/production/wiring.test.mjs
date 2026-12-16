@@ -44,7 +44,9 @@ test('Pages exact account routes keep marketing/CDN and unknown routes on preexi
     assert.equal(result.headers.get('cache-control'),cache);
   }
   assert.equal((await pages.fetch(makeRequest('/account'),env)).status,503);
-  assert.deepEqual(await (await pages.fetch(makeRequest('/account/presence'),env)).json(),{signedIn:false});
+  const anonymous=await pages.fetch(makeRequest('/account/presence?language=zh-CN'),env);
+  assert.deepEqual(await anonymous.json(),{signedIn:false});
+  assert.match(anonymous.headers.get('cache-control'),/no-store/);
 });
 test('Pages service fetch and one VPC target reach real private mTLS + canonical private TLS OIDC; durable restart and outage logout',async t=>{
   const tls=await certs(t);
@@ -89,6 +91,14 @@ test('Pages service fetch and one VPC target reach real private mTLS + canonical
   const vpc={fetch:async(req)=>{
     const url=new URL(req.url);
     assert.equal(url.origin,privateOrigin);
+    if(url.pathname==='/account/callback'){
+      assert.deepEqual([...url.searchParams.keys()],['code','state','iss']);
+      assert.equal(url.searchParams.get('iss'),accountIssuer);
+    } else if(url.pathname==='/account' && url.search){
+      assert.equal(url.search,'?message=saved');
+    } else {
+      assert.equal(url.search,'');
+    }
     assert.equal(req.headers.get('referer'),null);
     assert.equal(req.headers.get('authorization'),null);
     assert.equal(req.headers.get('x-forwarded-host'),null);
@@ -116,11 +126,13 @@ test('Pages service fetch and one VPC target reach real private mTLS + canonical
   const post=(path,cookie,data)=>pages.fetch(makeRequest(path,{method:'POST',body:new URLSearchParams(data),headers:{
     cookie,origin:'null','sec-fetch-site':'same-origin','sec-fetch-mode':'navigate','sec-fetch-dest':'document'
   }}),edge);
-  const entry=await get('/account');
+  const entry=await get('/account?utm_source=homepage');
   const login=await post('/account/login',readCookie(entry,'__Host-urain-entry'),{csrf:formKey(await entry.text())});
   assert.equal(login.status,303);
   const authorization=await idp.handle(new Request(login.headers.get('location')));
   const callback=new URL(authorization.headers.get('location'));
+  callback.searchParams.set('iss',accountIssuer);
+  callback.searchParams.set('session_state','fixture_ui_state');
   const completed=await get(callback.pathname+callback.search,readCookie(login,'__Host-urain-tx'));
   assert.equal(completed.headers.get('location'),'/account');
   assert.equal(completed.headers.get('referrer-policy'),'no-referrer');
@@ -129,10 +141,10 @@ test('Pages service fetch and one VPC target reach real private mTLS + canonical
   assert.equal(profile.status,200);
   assert.match(profile.headers.get('cache-control'),/no-store/);
   const csrf=formKey(await profile.text());
-  assert.equal((await post('/account/profile',cookie,{name:'晨雨',csrf})).status,303);
-  assert.match(await (await get('/account',cookie)).text(),/晨雨/);
+  assert.equal((await post('/account/profile?utm_source=account_settings',cookie,{name:'晨雨',csrf})).status,303);
+  assert.match(await (await get('/account?message=saved&utm_source=account_settings',cookie)).text(),/晨雨/);
   store.close(); store=productionStore(file,keys); handle=create();
-  assert.deepEqual(await (await get('/account/presence',cookie)).json(),{signedIn:true});
+  assert.deepEqual(await (await get('/account/presence?language=zh-CN',cookie)).json(),{signedIn:true});
   assert.equal((await get('/account/sessions',cookie)).status,200);
   assert.equal(idp.count,1);
   assert.ok(identityRequests>=3);
