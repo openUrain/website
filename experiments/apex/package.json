@@ -1,1 +1,17 @@
-{"name":"openurain-apex-account-staging","private":true,"type":"module","scripts":{"test":"node --test test.mjs"},"dependencies":{"jose":"6.3.1","openid-client":"6.9.1"}}
+{
+  "name": "openurain-apex-account-staging",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test.mjs lab/*.test.mjs"
+  },
+  "dependencies": {
+    "jose": "6.3.1",
+    "openid-client": "6.9.1",
+    "sharp": "0.35.5",
+    "undici": "7.30.5"
+  },
+  "engines": {
+    "node": ">=24 <25"
+  }
+}

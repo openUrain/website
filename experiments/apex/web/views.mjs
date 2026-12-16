@@ -26,7 +26,7 @@ const labels = {
 const notice = {
   saved:'昵称已更新。', uploaded:'头像已更新。', revoked:'其他设备的主站会话已退出。',
   logout:'已退出此浏览器的主站会话。', expired:'登录已过期，请重新登录。',
-  invalid:'昵称不能留空，最多 32 个字符。', failed:'无法完成登录，请重新尝试。',
+  invalid:'昵称不能留空，最多 80 个字符。', failed:'无法完成登录，请重新尝试。',
   image:'请选择 2 MB 以内的 PNG 或 JPEG 图片。', unavailable:'暂时无法保存，请稍后再试。',
 };
 function shell(title, body, {preview, message, signedIn}) {
@@ -44,7 +44,7 @@ function shell(title, body, {preview, message, signedIn}) {
   ${preview?'<footer>本地预览 · 使用示例账号，不会修改真实资料</footer>':''}
   </body></html>`;
 }
-export function signedOut({csrf,preview,message}) {
+export function signedOut({csrf,preview,message,authority=issuer}) {
   return shell('登录',`<main id="main" class="login">
     <div class="art" aria-hidden="true"><div class="mark">
       <img src="/images/openurain-base.webp" alt=""><img src="/images/openurain-cap.webp" alt="">
@@ -55,7 +55,7 @@ export function signedOut({csrf,preview,message}) {
       <form action="/account/login" method="post">${csrfField(csrf)}
         <button class="primary">继续登录 ${icon('arrow')}</button>
       </form>
-      <a class="recovery" href="${issuer}/ui/v2/login/recovery">忘记密码？</a>
+      <a class="recovery" href="${authority}/ui/v2/login/recovery">忘记密码？</a>
     </div>
   </main>`,{preview,message});
 }
@@ -89,7 +89,7 @@ function profilePage({profile,csrf}) {
         <span class="verified">${profile.verified?icon('check',16)+'已验证':'待验证'}</span></div>
     </section>
     ${editName?modal('rename','编辑昵称','profile',csrf,
-    `<label for="name">昵称</label><input id="name" name="name" autofocus required maxlength="32" autocomplete="nickname" value="${escape(profile.name)}">`,'保存'):''}
+    `<label for="name">昵称</label><input id="name" name="name" autofocus required maxlength="160" autocomplete="nickname" value="${escape(profile.name)}">`,'保存'):''}
     ${editImage?modal('photo','更换头像','avatar',csrf,
     `<div class="photo-box">${avatar(profile)}<img id="preview" class="avatar" alt="新头像预览" hidden></div>
     <label for="photo-file">选择图片</label>
@@ -100,10 +100,10 @@ function linked(iconName, title, description, url, outside = false) {
   return `<a class="row link" href="${url}"><span class="glyph">${icon(iconName,22)}</span>
     <span class="stack"><strong>${title}</strong><span>${description}</span></span>${icon(outside?'external':'next')}</a>`;
 }
-function securityPage({profile}) {
+function securityPage({profile,authority=issuer}) {
   return `<section class="group">
-    ${linked('lock','修改密码','在 openUrain 安全页面完成验证。',issuer+'/ui/v2/login/security',true)}
-    ${linked('mail','找回密码',escape(profile.email),issuer+'/ui/v2/login/recovery',true)}
+    ${linked('lock','修改密码','在 openUrain 安全页面完成验证。',authority+'/ui/v2/login/security',true)}
+    ${linked('mail','找回密码',escape(profile.email),authority+'/ui/v2/login/recovery',true)}
   </section>
   <h2 class="group-title">设备管理</h2>
   <section class="group">${linked('devices','登录设备','查看主站会话，退出其他设备。','/account/sessions')}</section>`;

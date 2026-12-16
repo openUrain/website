@@ -1,4 +1,6 @@
 import * as oidc from 'openid-client';
+import {createRemoteJWKSet, jwtVerify, customFetch} from 'jose';
+import {labOrigin} from './lab/gateway.mjs';
 
 export const issuer = 'https://account.openurain.com';
 export const apex = 'https://openurain.com';
@@ -6,10 +8,14 @@ export const callback = '/account/callback';
 const scopes = 'openid profile email';
 
 // Do not use forwarded hosts, browser-selected endpoints, reusable IdP cookies or a shared client.
-export function codeFlow({clientId, secret, store, fixture}) {
+export function codeFlow({clientId, secret, store, fixture, lab}) {
   if (!clientId || !secret || (fixture && !/^https:\/\/127\.0\.0\.1:\d+$/.test(fixture.origin))) throw Error('not configured');
-  const origin = fixture ? fixture.origin : apex;
-  const authority = fixture ? fixture.issuer : issuer;
+  if(lab && (fixture || typeof lab.bind!=='function' || typeof lab.identityFetch!=='function' ||
+    !/^[0-9]{1,24}$/.test(lab.projectId))) throw Error('invalid laboratory');
+  const origin = lab?labOrigin(lab.origin):fixture ? fixture.origin : apex;
+  const authority = lab?labOrigin(lab.issuer):fixture ? fixture.issuer : issuer;
+  if(origin===authority) throw Error('invalid laboratory');
+  const scope=lab?scopes+' urn:zitadel:iam:org:project:id:'+lab.projectId+':aud urn:zitadel:iam:org:project:id:zitadel:aud':scopes;
   if (fixture && !/^https:\/\/localhost:\d+$/.test(authority)) throw Error('invalid fixture');
   const metadata = {
     issuer: authority, authorization_endpoint: authority + '/oauth/v2/authorize',
@@ -19,15 +25,25 @@ export function codeFlow({clientId, secret, store, fixture}) {
   const config = new oidc.Configuration(metadata, clientId, {
     id_token_signed_response_alg: 'RS256',
   }, oidc.ClientSecretBasic(secret));
+  if(lab) {
+    const allowed=new Set(['POST '+metadata.token_endpoint,'GET '+metadata.jwks_uri,'GET '+metadata.userinfo_endpoint]);
+    config[oidc.customFetch]=(url,options)=>{
+      if(!allowed.has((options.method||'GET').toUpperCase()+' '+String(url)))throw Error('non-allowlisted identity endpoint');
+      return lab.identityFetch(url,{...options,credentials:'omit',redirect:'error',cache:'no-store'});
+    };
+  }
+  const keys=lab?createRemoteJWKSet(new URL(metadata.jwks_uri),{
+    [customFetch]:config[oidc.customFetch],timeoutDuration:4500,
+  }):null;
   oidc.enableNonRepudiationChecks(config);
   config.timeout = 5;
   return {
-    origin,
+    origin,authority,
     async begin() {
       const state = oidc.randomState(), nonce = oidc.randomNonce();
       const verifier = oidc.randomPKCECodeVerifier();
       const url = oidc.buildAuthorizationUrl(config, {
-        redirect_uri: origin + callback, response_type: 'code', scope: scopes, state, nonce,
+        redirect_uri: origin + callback, response_type: 'code', scope, state, nonce,
         code_challenge: await oidc.calculatePKCECodeChallenge(verifier), code_challenge_method: 'S256',
       });
       return { url, cookie: await store.begin({state, nonce, verifier}) };
@@ -51,11 +67,26 @@ export function codeFlow({clientId, secret, store, fixture}) {
         claims.iat > now + 30 || claims.iat < now - 330 ||
         !grant.access_token || grant.token_type.toLowerCase() !== 'bearer' || grant.refresh_token ||
         !Number.isFinite(grant.expires_in)) throw Error('invalid authorization');
+      let tokenExpiry=now+grant.expires_in;
+      if(lab) {
+        const {payload}=await jwtVerify(grant.access_token,keys,{
+          issuer:authority,audience:lab.projectId,algorithms:['RS256'],subject:claims.sub,
+          requiredClaims:['jti','iat','exp','client_id'],
+        });
+        if(payload.client_id!==clientId || typeof payload.jti!=='string' || !payload.jti ||
+           !Number.isFinite(payload.iat) || payload.iat>now+30 || payload.iat<now-330) throw Error('invalid access grant');
+        tokenExpiry=Math.min(tokenExpiry,payload.exp);
+      }
       const info = await oidc.fetchUserInfo(config, grant.access_token, claims.sub);
       if (info.sub !== claims.sub || info.email_verified !== true) throw Error('unverified');
-      const ttl = Math.floor(Math.min(1800, claims.exp - now, grant.expires_in));
+      const ttl = Math.floor(Math.min(1800,Math.min(claims.exp,tokenExpiry) - Date.now()/1000));
       if (!(ttl > 0)) throw Error('stale identity');
-      return { cookie: await store.create(claims.sub, ttl, device), ttl };
+      const created=await store.create(claims.sub,ttl,device);
+      if(lab) {
+        try {await lab.bind(await store.session(created),grant.access_token);}
+        catch {await store.logout(created); throw Error('settings unavailable');}
+      }
+      return {cookie:created,ttl};
     },
   };
 }

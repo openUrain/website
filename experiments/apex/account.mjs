@@ -61,13 +61,13 @@ export function createHandler({flow,store,accounts,preview = false}) {
       if(!pages.includes(path)) return fail(404);
       if(!active) {
         const csrf = readCookie(request,loginCsrf) || opaque();
-        return answer(200,signedOut({csrf,preview,message:sessionCookie?'expired':url.searchParams.get('message')}),
+        return answer(200,signedOut({authority:flow.authority,csrf,preview,message:sessionCookie?'expired':url.searchParams.get('message')}),
           [cookie(loginCsrf,csrf,600),clear(sessionName)]);
       }
-      const profile = await accounts.profile(session);
+      const profile = await accounts.profile(session,path==='/account');
       if(!profile || profile.sub!==session.subject) return fail(403);
       const sessions = path==='/account/sessions'?await store.list(session.subject):[];
-      return answer(200,signedIn({session,profile,sessions,path,preview,message:url.searchParams.get('message')}));
+      return answer(200,signedIn({authority:flow.authority,session,profile,sessions,path,preview,message:url.searchParams.get('message')}));
     }
     if(request.method!=='POST'|| !writes.includes(path)) return fail(405);
     if(request.headers.get('origin')!==flow.origin ||
@@ -90,15 +90,17 @@ export function createHandler({flow,store,accounts,preview = false}) {
     if(!active) return fail(401);
     if(path==='/account/logout') {
       await store.logout(sessionCookie);
+      accounts.forget?.(session);
       return redirect('/account?message=logout',[clear(sessionName),clear(transaction),clear(loginCsrf)]);
     }
     if(path==='/account/revoke-others') {
       await store.revokeOthers(session);
+      accounts.revokeOthers?.(session);
       return redirect('/account/sessions?message=revoked');
     }
     if(path==='/account/profile') {
       const name = form.get('name');
-      if(typeof name !== 'string' || !name.trim() || name.length>32 || /\p{Cc}/u.test(name)) return redirect('/account?message=invalid');
+      if(typeof name !== 'string' || !name.trim() || Array.from(name.trim()).length>80 || /\p{Cc}/u.test(name)) return redirect('/account?message=invalid');
       await accounts.edit(session,name.trim());
       return redirect('/account?message=saved');
     }

@@ -2,10 +2,12 @@
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 import { calculatePKCECodeChallenge } from 'openid-client';
 import { opaque } from '../store.mjs';
-const scope = 'openid profile email';
+
 const reply = (data, status = 200) => Response.json(data, {status, headers:{'cache-control':'no-store'}});
 export const syntheticUser = { sub:'sample-01', name:'林澈', email:'lin@example.test', email_verified:true };
 export async function fakeIssuer(origin, credentials) {
+  const scope = 'openid profile email' + (credentials.projectId?
+    ' urn:zitadel:iam:org:project:id:'+credentials.projectId+':aud urn:zitadel:iam:org:project:id:zitadel:aud':'');
   const {privateKey, publicKey} = await generateKeyPair('RS256');
   const key = {...await exportJWK(publicKey), alg:'RS256', kid:'test', use:'sig'};
   const codes = new Map(), tokens = new Map();
@@ -35,7 +37,11 @@ export async function fakeIssuer(origin, credentials) {
           'Basic '+btoa(credentials.clientId+':'+credentials.secret) || body.get('redirect_uri')!==origin+'/account/callback' ||
           body.get('grant_type')!=='authorization_code' ||
           await calculatePKCECodeChallenge(body.get('code_verifier')) !== item.challenge) return reply({error:'invalid_grant'},400);
-        const access_token=opaque(); tokens.set(access_token,Date.now());
+        const access_token=credentials.projectId ? await new SignJWT({client_id:credentials.clientId})
+          .setProtectedHeader({alg:'RS256',kid:'test',typ:'at+jwt'}).setIssuer(issuer)
+          .setAudience([credentials.projectId,credentials.clientId]).setSubject(syntheticUser.sub)
+          .setIssuedAt().setJti(opaque()).setExpirationTime('10m').sign(privateKey) : opaque();
+        tokens.set(access_token,Date.now());
         const id_token=await new SignJWT({nonce:item.nonce}).setProtectedHeader({alg:'RS256',kid:'test'})
           .setIssuer(issuer).setAudience(credentials.clientId).setSubject(syntheticUser.sub).setIssuedAt().setExpirationTime('30m').sign(privateKey);
         return reply({access_token, id_token, token_type:'Bearer', expires_in:1800, scope});
