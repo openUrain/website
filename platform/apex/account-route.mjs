@@ -1,6 +1,7 @@
+import {accountAssets} from './account-assets.mjs';
 import settings,{apexOrigin,isAccountPath,responseFailure} from './bridge.mjs';
 
-const assets=new Set(['/account/ui.css','/account/ui.js','/account/coast.svg','/account/presence.js']);
+const assets=new Set(accountAssets.map(name=>'/account/'+name));
 
 export default {async fetch(request,env){
   const url=new URL(request.url);

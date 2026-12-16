@@ -1,3 +1,4 @@
+import {accountAssets} from './account-assets.mjs';
 import {cp,mkdir,readFile,readdir,writeFile} from 'node:fs/promises';
 import {staticHeaders} from './static-headers.mjs';
 import {paths} from './bridge.mjs';
@@ -19,7 +20,7 @@ const ui=new URL('experiments/apex/web/',root);
 const presence=route
   ? '<script>'+await readFile(new URL('presence.js',ui),'utf8')+'</script>'
   : '<script src="/account/presence.js" defer></script>';
-for(const file of ['coast.svg','ui.css','ui.js','presence.js'])
+for(const file of accountAssets)
   await cp(new URL(file,ui),new URL(file,assets));
 
 // Opt-in candidate only. The official default build and all independently deployed product sites are unchanged.

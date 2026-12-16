@@ -1,3 +1,4 @@
+import {accountAssets} from './account-assets.mjs';
 import {staticHeaders} from './static-headers.mjs';
 import {cp,mkdir,writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -17,7 +18,7 @@ try{
 }finally{await bundle.close();}
 await writeFile(new URL('_routes.json',built),JSON.stringify({version:1,include:[...paths,...authorityPaths],exclude:[]})+'\n');
 await mkdir(new URL('account/',built),{recursive:true});
-for(const file of ['coast.svg','ui.css','ui.js','presence.js'])
+for(const file of accountAssets)
   await cp(new URL('experiments/apex/web/'+file,root),new URL('account/'+file,built));
 
 await staticHeaders(built);
