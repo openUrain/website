@@ -1,0 +1,11 @@
+const site=process.argv[2];
+const page=await fetch(site+'/account');
+const csrf=(await page.text()).match(/name="csrf" value="([^"]+)"/)[1];
+const login=await fetch(site+'/account/login',{method:'POST',redirect:'manual',headers:{origin:site,cookie:page.headers.getSetCookie()[0].split(';')[0]},body:new URLSearchParams({csrf})});
+const location=login.headers.get('location');
+console.log('login',login.status);
+const authorization=await fetch(location,{redirect:'manual'});
+console.log('authorize',authorization.status);
+const callback=await fetch(authorization.headers.get('location'),{redirect:'manual',headers:{cookie:login.headers.getSetCookie()[0].split(';')[0]}});
+console.log('callback',callback.status,callback.headers.get('location')==='/account');
+if(callback.headers.get('location')!=='/account') process.exit(1);

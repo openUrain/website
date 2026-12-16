@@ -1,0 +1,1 @@
+{"name":"openurain-apex-account-staging","private":true,"type":"module","scripts":{"test":"node --test test.mjs"},"dependencies":{"jose":"6.3.1","openid-client":"6.9.1"}}
