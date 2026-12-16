@@ -26,6 +26,11 @@ test('Pages composition is inert by default, static untouched, and refuses forei
 test('Pages accepts only canonical managed direct visitor evidence; never uses forwarding aliases',()=>{
   const req=headers=>make(login,{headers});
   assert.equal(originalVisitor(req({'cf-connecting-ip':'2001:0db8::1','x-forwarded-for':'192.0.2.9'})),'2001:db8::1');
+  // A direct Worker request can also include Cloudflare's X-Real-IP alias.
+  assert.equal(originalVisitor(req({'cf-connecting-ip':'192.0.2.9','x-real-ip':'192.0.2.9',
+    'x-forwarded-for':'192.0.2.10','x-openurain-real-ip':'192.0.2.11'})),'192.0.2.9');
+  assert.equal(originalVisitor(req({'cf-connecting-ip':'2001:db8::1','x-real-ip':'2001:0db8::1'})),'2001:db8::1');
+  assert.equal(originalVisitor(req({'x-real-ip':'192.0.2.9'})),null);
   for(const headers of [
     {'x-forwarded-for':'192.0.2.9'}, {'cf-connecting-ip':'192.0.2.9, 192.0.2.10'},
     {'cf-connecting-ip':'2a06:98c0:3600:0:0:0:0:0103'}, {'cf-connecting-ip':'192.0.2.9','cf-worker':'zone.invalid'},
