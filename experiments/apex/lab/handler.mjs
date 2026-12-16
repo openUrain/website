@@ -17,7 +17,7 @@ export async function laboratoryHandler({origin,issuer,gatewayOrigin,projectId,c
     try { return await handler(request); }
     catch(error) {
       return new Response('账号服务暂不可用，请稍后再试。',{status:error instanceof Expired?401:503,
-        headers:{'cache-control':'private, no-store','content-type':'text/plain; charset=utf-8',
+        headers:{'cache-control':'private, no-store','referrer-policy':'no-referrer','content-type':'text/plain; charset=utf-8',
           'content-security-policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}
       });
     }

@@ -16,11 +16,11 @@ const device = req => {
   const name = /Edg\//.test(ua)?'Edge':/Firefox/.test(ua)?'Firefox':/Chrome/.test(ua)?'Chrome':/Safari/.test(ua)?'Safari':'网页';
   return name+' · '+os;
 };
-const answer = (status, body, cookies=[], headers = {}) => {
+const answer = (status, body, cookies=[], headers = {}, formAction = "'none'") => {
   const h=new Headers({
     'content-type':'text/html; charset=utf-8', 'cache-control':'private, no-store, max-age=0',
-    'content-security-policy':"default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
-    'x-frame-options':'DENY','x-content-type-options':'nosniff','referrer-policy':'strict-origin',
+    'content-security-policy':"default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action "+formAction,
+    'x-frame-options':'DENY','x-content-type-options':'nosniff','referrer-policy':'no-referrer',
     'permissions-policy':'camera=(), microphone=(), geolocation=()', 'x-robots-tag':'noindex, nofollow', ...headers,
   });
   for(const value of cookies) h.append('set-cookie',value);
@@ -30,9 +30,22 @@ const redirect = (target,cookies=[]) => answer(303,null,cookies,{location:String
 const fail = code => answer(code,'无法完成请求。<a href="/account">返回账号中心</a>');
 const pages=['/account','/account/security','/account/sessions'];
 const writes=['/account/logout','/account/login','/account/revoke-others','/account/profile','/account/avatar'];
+function fromAccountForm(request, expectedOrigin) {
+  const origin = request.headers.get('origin');
+  const site = request.headers.get('sec-fetch-site');
+  if (origin === expectedOrigin) return site === null || site === 'same-origin';
+  // no-referrer serializes a browser's native form Origin as "null".
+  // Require browser-owned same-origin navigation metadata and still check CSRF below.
+  return origin === 'null' && site === 'same-origin' &&
+    request.headers.get('sec-fetch-mode') === 'navigate' &&
+    request.headers.get('sec-fetch-dest') === 'document';
+}
 
 export function createHandler({flow,store,accounts,preview = false}) {
   if (!accounts || (preview && !flow.origin.startsWith('https://127.0.0.1:'))) throw Error('not configured');
+  // Chromium checks the redirect following the login form against form-action.
+  // No settings form needs to leave the apex.
+  const loginFormAction = "'self' " + new URL(flow.authority).origin;
   return async (request) => {
     const url = new URL(request.url);
     if(url.origin !== flow.origin) return fail(400);
@@ -62,16 +75,15 @@ export function createHandler({flow,store,accounts,preview = false}) {
       if(!active) {
         const csrf = readCookie(request,loginCsrf) || opaque();
         return answer(200,signedOut({authority:flow.authority,csrf,preview,message:sessionCookie?'expired':url.searchParams.get('message')}),
-          [cookie(loginCsrf,csrf,600),clear(sessionName)]);
+          [cookie(loginCsrf,csrf,600),clear(sessionName)],{},loginFormAction);
       }
       const profile = await accounts.profile(session,path==='/account');
       if(!profile || profile.sub!==session.subject) return fail(403);
       const sessions = path==='/account/sessions'?await store.list(session.subject):[];
-      return answer(200,signedIn({authority:flow.authority,session,profile,sessions,path,preview,message:url.searchParams.get('message')}));
+      return answer(200,signedIn({authority:flow.authority,session,profile,sessions,path,preview,message:url.searchParams.get('message')}),[],{},"'self'");
     }
     if(request.method!=='POST'|| !writes.includes(path)) return fail(405);
-    if(request.headers.get('origin')!==flow.origin ||
-       (request.headers.has('sec-fetch-site') && request.headers.get('sec-fetch-site')!=='same-origin')) return fail(403);
+    if(!fromAccountForm(request,flow.origin)) return fail(403);
     const up = path==='/account/avatar';
     const limit = up ? 2*1024*1024 + 8192 : 4096;
     const len = Number(request.headers.get('content-length'));

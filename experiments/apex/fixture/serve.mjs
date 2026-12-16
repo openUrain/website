@@ -66,6 +66,13 @@ async function listen(hostname,handle) {
       const result = await handle(request);
       const headers = Object.fromEntries(result.headers);
       if(result.headers.has('set-cookie')) headers['set-cookie']=result.headers.getSetCookie();
+      // Local-only, release-excluded test instrumentation: assert browser-owned metadata
+      // at the receiver, without recording cookie, OAuth, host, or referrer values.
+      headers['x-preview-referrer-free']=req.headers.referer===undefined?'yes':'no';
+      if(req.method==='POST') headers['x-preview-native-form']=(
+        req.headers.origin==='null' && req.headers['sec-fetch-site']==='same-origin' &&
+        req.headers['sec-fetch-mode']==='navigate' && req.headers['sec-fetch-dest']==='document'
+      )?'yes':'no';
       res.writeHead(result.status,headers);
       res.end(Buffer.from(await result.arrayBuffer()));
     } catch(e) {

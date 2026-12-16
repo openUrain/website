@@ -24,7 +24,27 @@ def new_context(browser,w):
 def enter(c,w):
     page=c.new_page()
     hops=[]
-    page.on('response',lambda response:hops.append((urllib.parse.urlparse(response.url).path,response.status)) if response.request.is_navigation_request() else None)
+    receipts=[]
+    issues=[]
+    def navigation(response):
+        req=response.request
+        if not req.is_navigation_request(): return
+        path=urllib.parse.urlparse(response.url).path
+        previous=hops[-1][0] if hops else None
+        hops.append((path,response.status))
+        if path in ('/oauth/v2/authorize','/account/callback') or previous=='/account/callback' or req.method=='POST':
+            if response.header_value('x-preview-referrer-free')!='yes':
+                issues.append((path,'referrer'))
+        if path=='/account/callback':
+            if response.header_value('referrer-policy')!='no-referrer':
+                issues.append((path,'policy'))
+            if "form-action 'none'" not in response.header_value('content-security-policy'):
+                issues.append((path,'csp'))
+        if req.method=='POST':
+            if response.header_value('x-preview-native-form')!='yes':
+                issues.append((path,'metadata'))
+            receipts.append(path)
+    page.on('response',navigation)
     page.goto(site)
     page.get_by_role('link',name='Log in').click()
     expect(page).to_have_url(site+'/account')
@@ -40,12 +60,13 @@ def enter(c,w):
     assert page.evaluate('document.cookie')==''
     check_layout(page)
     snap(page,'profile-'+str(w))
-    return page,hops
+    assert receipts==['/account/login']
+    return page,hops,receipts,issues
 with sync_playwright() as playwright:
     b=playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM','/usr/bin/chromium'),args=['--ignore-certificate-errors-spki-list='+pin,'--disable-dev-shm-usage'])
     for w in [1440,390,320]:
         c=new_context(b,w)
-        p,hops=enter(c,w)
+        p,hops,receipts,issues=enter(c,w)
         p.get_by_role('button',name='编辑').click()
         p.keyboard.press('Escape')
         p.get_by_role('button',name='编辑').click()
@@ -75,16 +96,22 @@ with sync_playwright() as playwright:
             expect(p.locator('.portrait img.avatar')).to_be_visible()
             assert p.locator('.portrait img.avatar').evaluate('el=>el.naturalWidth')==320
             other=new_context(b,720)
-            other_page,_=enter(other,720)
+            other_page,_,_,other_issues=enter(other,720)
             p.locator('nav').get_by_text('登录设备').click()
             p.get_by_role('button',name='退出其他设备').click()
             p.get_by_role('button',name='确认退出').click()
             other_page.reload()
             expect(other_page.get_by_role('button',name='继续登录')).to_be_visible()
+            assert not other_issues, other_issues
             other.close()
         p.get_by_role('button',name='退出登录').click()
         expect(p.get_by_role('button',name='继续登录')).to_be_visible()
         assert not any(x['name']=='__Host-urain' for x in c.cookies())
-        print(w, 'PASS',flush=True)
+        expected=['/account/login','/account/profile','/account/profile']
+        if w==320:
+            expected+=['/account/avatar','/account/revoke-others']
+        assert receipts==expected+['/account/logout']
+        assert not issues, issues
+        print(w, 'PASS: native constrained forms and no callback referrer',flush=True)
         c.close()
     b.close()

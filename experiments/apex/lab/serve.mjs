@@ -54,7 +54,7 @@ const cap=2105344;
 const server=createServer({key:secretFile('server.key'),cert:secretFile('server.crt'),minVersion:'TLSv1.2',
   requestTimeout:12000,headersTimeout:8000},async(req,res)=>{
   const fail=status=>{
-    res.writeHead(status,{'cache-control':'private, no-store','content-type':'text/plain; charset=utf-8'});
+    res.writeHead(status,{'cache-control':'private, no-store','referrer-policy':'no-referrer','content-security-policy':"default-src 'none'; form-action 'none'",'content-type':'text/plain; charset=utf-8'});
     res.end();
   };
   try {
@@ -65,7 +65,7 @@ const server=createServer({key:secretFile('server.key'),cert:secretFile('server.
     if(url.origin!==origin || url.pathname!==req.url.split('?')[0])return fail(400);
     if(ui.has(url.pathname) && req.method==='GET'){
       const [bytes,type]=ui.get(url.pathname);
-      res.writeHead(200,{'cache-control':'private, no-store','content-type':type,'x-content-type-options':'nosniff'});
+      res.writeHead(200,{'cache-control':'private, no-store','referrer-policy':'no-referrer','content-type':type,'x-content-type-options':'nosniff'});
       return res.end(bytes);
     }
     if(url.pathname!=='/account' && !url.pathname.startsWith('/account/'))return fail(404);
@@ -77,7 +77,7 @@ const server=createServer({key:secretFile('server.key'),cert:secretFile('server.
       bytes.push(chunk);
     }
     const headers=new Headers();
-    for(const key of ['origin','sec-fetch-site','user-agent','cookie','content-type','content-length']){
+    for(const key of ['origin','sec-fetch-site','sec-fetch-mode','sec-fetch-dest','user-agent','cookie','content-type','content-length']){
       if(typeof req.headers[key]==='string')headers.set(key,req.headers[key]);
     }
     const result=await handle(new Request(url,{method:req.method,headers,body:length?Buffer.concat(bytes):undefined}));

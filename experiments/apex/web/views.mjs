@@ -102,11 +102,11 @@ function linked(iconName, title, description, url, outside = false) {
 }
 function securityPage({profile,authority=issuer}) {
   return `<section class="group">
-    ${linked('lock','修改密码','在 openUrain 安全页面完成验证。',authority+'/ui/v2/login/security',true)}
-    ${linked('mail','找回密码',escape(profile.email),authority+'/ui/v2/login/recovery',true)}
+    ${linked('lock','修改密码','前往独立的 openUrain 安全页面，可能需要再次验证。',authority+'/ui/v2/login/security',true)}
+    ${linked('mail','找回密码','前往统一认证页面验证邮箱。',authority+'/ui/v2/login/recovery',true)}
   </section>
   <h2 class="group-title">设备管理</h2>
-  <section class="group">${linked('devices','登录设备','查看主站会话，退出其他设备。','/account/sessions')}</section>`;
+  <section class="group">${linked('devices','登录设备','查看或退出其他浏览器的主站会话。','/account/sessions')}</section>`;
 }
 function devicesPage({sessions,session,csrf}) {
   const rows = sessions.map(item=>{
@@ -119,7 +119,7 @@ function devicesPage({sessions,session,csrf}) {
   ${sessions.length>1?`<button class="secondary revoke" data-dialog="revoke">退出其他设备</button>
   ${modal('revoke','退出其他设备？','revoke-others',csrf,
     '<p>其他浏览器需要重新登录主站。当前浏览器会保持登录。</p>','确认退出')}`:''}
-  <p class="hint session-hint">这里只显示 openUrain 主站的登录会话，不包括独立客户端。</p>`;
+  <p class="hint session-hint">这里只显示 openUrain 主站的登录会话，不会退出统一认证或独立客户端。</p>`;
 }
 export function signedIn(args) {
   const {path,session,preview,message} = args;
