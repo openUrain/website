@@ -100,7 +100,7 @@ function linked(iconName, title, description, url, outside = false) {
   return `<a class="row link" href="${url}"><span class="glyph">${icon(iconName,22)}</span>
     <span class="stack"><strong>${title}</strong><span>${description}</span></span>${icon(outside?'external':'next')}</a>`;
 }
-function securityPage({profile,authority=issuer}) {
+function securityPage({authority=issuer}) {
   return `<section class="group">
     ${linked('lock','修改密码','前往独立的 openUrain 安全页面，可能需要再次验证。',authority+'/ui/v2/login/security',true)}
     ${linked('mail','找回密码','前往统一认证页面验证邮箱。',authority+'/ui/v2/login/recovery',true)}

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test.mjs lab/*.test.mjs"
+    "test": "node --test test.mjs lab/*.test.mjs production/*.test.mjs"
   },
   "dependencies": {
     "jose": "6.3.1",

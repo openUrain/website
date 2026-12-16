@@ -3,6 +3,13 @@ import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 import { calculatePKCECodeChallenge } from 'openid-client';
 import { opaque } from '../store.mjs';
 
+// ClientSecretBasic uses application/x-www-form-urlencoded before Base64.
+const basic=parse=>{
+  try {
+    if(!parse?.startsWith('Basic '))return [];
+    return atob(parse.slice(6)).split(':').map(part=>decodeURIComponent(part.replace(/\+/g,' ')));
+  } catch {return [];}
+};
 const reply = (data, status = 200) => Response.json(data, {status, headers:{'cache-control':'no-store'}});
 export const syntheticUser = { sub:'sample-01', name:'林澈', email:'lin@example.test', email_verified:true };
 export async function fakeIssuer(origin, credentials) {
@@ -33,8 +40,9 @@ export async function fakeIssuer(origin, credentials) {
       if(url.pathname === '/oauth/v2/token' && request.method === 'POST') {
         const body = await request.formData();
         const item = codes.get(body.get('code')); codes.delete(body.get('code'));
-        if(!item || Date.now()-item.issued>60000 || request.headers.get('authorization') !==
-          'Basic '+btoa(credentials.clientId+':'+credentials.secret) || body.get('redirect_uri')!==origin+'/account/callback' ||
+        const [id,secret,...bad]=basic(request.headers.get('authorization'));
+        if(!item || Date.now()-item.issued>60000 || bad.length || id!==credentials.clientId || secret!==credentials.secret ||
+          body.get('redirect_uri')!==origin+'/account/callback' ||
           body.get('grant_type')!=='authorization_code' ||
           await calculatePKCECodeChallenge(body.get('code_verifier')) !== item.challenge) return reply({error:'invalid_grant'},400);
         const access_token=credentials.projectId ? await new SignJWT({client_id:credentials.clientId})

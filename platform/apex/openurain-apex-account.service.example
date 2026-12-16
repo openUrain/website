@@ -1,0 +1,43 @@
+[Unit]
+Description=openUrain apex account private service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+DynamicUser=yes
+WorkingDirectory=/srv/openurain-apex/current
+EnvironmentFile=/etc/openurain-apex/private.env
+StateDirectory=openurain-apex
+StateDirectoryMode=0700
+UMask=0077
+LoadCredentialEncrypted=oidc-project-id:/etc/credstore.encrypted/openurain-apex-account/oidc-project-id
+LoadCredentialEncrypted=oidc-client-id:/etc/credstore.encrypted/openurain-apex-account/oidc-client-id
+LoadCredentialEncrypted=oidc-client-secret:/etc/credstore.encrypted/openurain-apex-account/oidc-client-secret
+LoadCredentialEncrypted=session-keys:/etc/credstore.encrypted/openurain-apex-account/session-keys
+LoadCredentialEncrypted=gateway-transport:/etc/credstore.encrypted/openurain-apex-account/gateway-transport
+LoadCredentialEncrypted=idp-ca:/etc/credstore.encrypted/openurain-apex-account/idp-ca
+LoadCredentialEncrypted=gateway-ca:/etc/credstore.encrypted/openurain-apex-account/gateway-ca
+LoadCredentialEncrypted=gateway-client-cert:/etc/credstore.encrypted/openurain-apex-account/gateway-client-cert
+LoadCredentialEncrypted=gateway-client-key:/etc/credstore.encrypted/openurain-apex-account/gateway-client-key
+LoadCredentialEncrypted=bridge-client-ca:/etc/credstore.encrypted/openurain-apex-account/bridge-client-ca
+LoadCredentialEncrypted=bridge-client-pins:/etc/credstore.encrypted/openurain-apex-account/bridge-client-pins
+LoadCredentialEncrypted=bridge-server-cert:/etc/credstore.encrypted/openurain-apex-account/bridge-server-cert
+LoadCredentialEncrypted=bridge-server-key:/etc/credstore.encrypted/openurain-apex-account/bridge-server-key
+ExecStart=/usr/bin/node experiments/apex/production/serve.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=25
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

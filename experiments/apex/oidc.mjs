@@ -1,6 +1,10 @@
 import * as oidc from 'openid-client';
 import {createRemoteJWKSet, jwtVerify, customFetch} from 'jose';
-import {labOrigin} from './lab/gateway.mjs';
+const dns = /^https:\/\/(?:[a-z0-9-]+(?:\.[a-z0-9-]+)*\.invalid|localhost|127\.0\.0\.1)(?::\d+)?$/;
+export function labOrigin(value) {
+  if (typeof value !== 'string' || !dns.test(value) || new URL(value).origin !== value) throw Error('invalid lab origin');
+  return value;
+}
 
 export const issuer = 'https://account.openurain.com';
 export const apex = 'https://openurain.com';
@@ -8,14 +12,18 @@ export const callback = '/account/callback';
 const scopes = 'openid profile email';
 
 // Do not use forwarded hosts, browser-selected endpoints, reusable IdP cookies or a shared client.
-export function codeFlow({clientId, secret, store, fixture, lab}) {
+export function codeFlow({clientId, secret, store, fixture, lab, production}) {
   if (!clientId || !secret || (fixture && !/^https:\/\/127\.0\.0\.1:\d+$/.test(fixture.origin))) throw Error('not configured');
   if(lab && (fixture || typeof lab.bind!=='function' || typeof lab.identityFetch!=='function' ||
     !/^[0-9]{1,24}$/.test(lab.projectId))) throw Error('invalid laboratory');
+  if(production && (lab || fixture || typeof production.admit!=='function' ||
+    typeof production.identityFetch!=='function' || !/^[0-9]{1,24}$/.test(production.projectId)))
+    throw Error('invalid production binding');
+  const privateAuthority=lab || production;
   const origin = lab?labOrigin(lab.origin):fixture ? fixture.origin : apex;
   const authority = lab?labOrigin(lab.issuer):fixture ? fixture.issuer : issuer;
   if(origin===authority) throw Error('invalid laboratory');
-  const scope=lab?scopes+' urn:zitadel:iam:org:project:id:'+lab.projectId+':aud urn:zitadel:iam:org:project:id:zitadel:aud':scopes;
+  const scope=privateAuthority?scopes+' urn:zitadel:iam:org:project:id:'+privateAuthority.projectId+':aud urn:zitadel:iam:org:project:id:zitadel:aud':scopes;
   if (fixture && !/^https:\/\/localhost:\d+$/.test(authority)) throw Error('invalid fixture');
   const metadata = {
     issuer: authority, authorization_endpoint: authority + '/oauth/v2/authorize',
@@ -25,20 +33,20 @@ export function codeFlow({clientId, secret, store, fixture, lab}) {
   const config = new oidc.Configuration(metadata, clientId, {
     id_token_signed_response_alg: 'RS256',
   }, oidc.ClientSecretBasic(secret));
-  if(lab) {
+  if(privateAuthority) {
     const allowed=new Set(['POST '+metadata.token_endpoint,'GET '+metadata.jwks_uri,'GET '+metadata.userinfo_endpoint]);
     config[oidc.customFetch]=(url,options)=>{
       if(!allowed.has((options.method||'GET').toUpperCase()+' '+String(url)))throw Error('non-allowlisted identity endpoint');
-      return lab.identityFetch(url,{...options,credentials:'omit',redirect:'error',cache:'no-store'});
+      return privateAuthority.identityFetch(url,{...options,credentials:'omit',redirect:'error',cache:'no-store'});
     };
   }
-  const keys=lab?createRemoteJWKSet(new URL(metadata.jwks_uri),{
+  const keys=privateAuthority?createRemoteJWKSet(new URL(metadata.jwks_uri),{
     [customFetch]:config[oidc.customFetch],timeoutDuration:4500,
   }):null;
   oidc.enableNonRepudiationChecks(config);
   config.timeout = 5;
   return {
-    origin,authority,
+    origin,authority,atomicRotation:Boolean(production),
     async begin() {
       const state = oidc.randomState(), nonce = oidc.randomNonce();
       const verifier = oidc.randomPKCECodeVerifier();
@@ -48,7 +56,7 @@ export function codeFlow({clientId, secret, store, fixture, lab}) {
       });
       return { url, cookie: await store.begin({state, nonce, verifier}) };
     },
-    async finish(url, cookie, device) {
+    async finish(url, cookie, device, previousCookie) {
       const q = url.searchParams;
       if (url.origin !== origin || url.pathname !== callback ||
         ['code', 'state'].some(key => q.getAll(key).length !== 1 || !q.get(key)) ||
@@ -68,9 +76,9 @@ export function codeFlow({clientId, secret, store, fixture, lab}) {
         !grant.access_token || grant.token_type.toLowerCase() !== 'bearer' || grant.refresh_token ||
         !Number.isFinite(grant.expires_in)) throw Error('invalid authorization');
       let tokenExpiry=now+grant.expires_in;
-      if(lab) {
+      if(privateAuthority) {
         const {payload}=await jwtVerify(grant.access_token,keys,{
-          issuer:authority,audience:lab.projectId,algorithms:['RS256'],subject:claims.sub,
+          issuer:authority,audience:privateAuthority.projectId,algorithms:['RS256'],subject:claims.sub,
           requiredClaims:['jti','iat','exp','client_id'],
         });
         if(payload.client_id!==clientId || typeof payload.jti!=='string' || !payload.jti ||
@@ -81,6 +89,10 @@ export function codeFlow({clientId, secret, store, fixture, lab}) {
       if (info.sub !== claims.sub || info.email_verified !== true) throw Error('unverified');
       const ttl = Math.floor(Math.min(1800,Math.min(claims.exp,tokenExpiry) - Date.now()/1000));
       if (!(ttl > 0)) throw Error('stale identity');
+      if(production) {
+        await production.admit(claims.sub,grant.access_token);
+        return store.rotate(previousCookie,claims.sub,{expires:now+ttl,device,accessToken:grant.access_token});
+      }
       const created=await store.create(claims.sub,ttl,device);
       if(lab) {
         try {await lab.bind(await store.session(created),grant.access_token);}

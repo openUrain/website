@@ -53,8 +53,8 @@ export function createHandler({flow,store,accounts,preview = false}) {
     const sessionCookie = readCookie(request,sessionName);
     if(path===callback && request.method==='GET') {
       try {
-        const result = await flow.finish(url,readCookie(request,transaction),device(request));
-        await store.logout(sessionCookie);
+        const result = await flow.finish(url,readCookie(request,transaction),device(request),sessionCookie);
+        if(!flow.atomicRotation) await store.logout(sessionCookie);
         return redirect('/account',[clear(transaction),clear(loginCsrf),cookie(sessionName,result.cookie,result.ttl)]);
       } catch {
         return redirect('/account?message=failed',[clear(transaction)]);
@@ -62,7 +62,7 @@ export function createHandler({flow,store,accounts,preview = false}) {
     }
     const session = await store.session(sessionCookie);
     // No bearer or identity details are exposed to other same-site pages.
-    const active = session && await accounts.active(session);
+    const active = session && path!=='/account/logout' && await accounts.active(session);
     if(request.method==='GET') {
       if(path==='/account/presence') return answer(200,JSON.stringify({signedIn:Boolean(active)}),[],{'content-type':'application/json'});
       if(path==='/account/') return redirect('/account');
@@ -92,19 +92,21 @@ export function createHandler({flow,store,accounts,preview = false}) {
       (up?'multipart/form-data':'application/x-www-form-urlencoded')) return fail(415);
     let form;
     try { form=await request.formData(); } catch {return fail(400);}
-    const csrf = path==='/account/login'?readCookie(request,loginCsrf):active && session.csrf;
+    const csrf = path==='/account/login'?readCookie(request,loginCsrf)
+      :(path==='/account/logout'?session:active) && session.csrf;
     if(!csrf || form.getAll('csrf').length!==1 || form.get('csrf')!==csrf) return fail(403);
     if(path==='/account/login') {
       if(active) return redirect('/account');
       const start = await flow.begin();
       return redirect(start.url,[cookie(transaction,start.cookie,300),clear(loginCsrf)]);
     }
-    if(!active) return fail(401);
+    // Local logout remains possible during an issuer/gateway outage.
     if(path==='/account/logout') {
       await store.logout(sessionCookie);
       accounts.forget?.(session);
       return redirect('/account?message=logout',[clear(sessionName),clear(transaction),clear(loginCsrf)]);
     }
+    if(!active) return fail(401);
     if(path==='/account/revoke-others') {
       await store.revokeOthers(session);
       accounts.revokeOthers?.(session);
