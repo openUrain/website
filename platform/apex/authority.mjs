@@ -10,7 +10,7 @@ const TOKEN='/oauth/v2/token', REVOKE='/oauth/v2/revoke';
 const APEX_CALLBACK=apexOrigin+'/account/callback';
 const NATIVE_CALLBACK='http://127.0.0.1:18711/callback';
 const authorizing=new Set(['client_id','redirect_uri','response_type','scope','state','nonce','code_challenge','code_challenge_method','prompt']);
-const cookiePaths=new Map([['__Host-ou_csrf','/'],['ou_login_sid',LOGIN]]);
+const cookiePaths=new Map([['__Host-ou_csrf','/'],['__Host-ou_login_sid','/']]);
 const allowedOwnHeaders=['origin','sec-fetch-site','sec-fetch-mode','sec-fetch-dest','user-agent','content-type','accept'];
 const allowedOut=['content-type','content-security-policy','x-frame-options','x-content-type-options','permissions-policy','x-robots-tag','retry-after','www-authenticate'];
 const MAX_BODY=16*1024, MAX_QUERY=8192;

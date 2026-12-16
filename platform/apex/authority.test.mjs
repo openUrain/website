@@ -6,7 +6,7 @@ import {authorityBinding,authorityOrigin,machineBinding,machineOrigin,forwardAut
 import {authorityIngressContract,canonicalIngressIp} from './authority-ingress.mjs';
 const req=(path,init)=>new Request(apexOrigin+path,init);
 const csrfCookie='__Host-ou_csrf=synthetic; Path=/; HttpOnly; SameSite=Lax; Max-Age=7200; Secure';
-const hostSession='ou_login_sid=session%3Atoken; Path=/ui/v2/login; HttpOnly; SameSite=Lax; Max-Age=3600; Secure';
+const hostSession='__Host-ou_login_sid=session%3Atoken; Path=/; HttpOnly; SameSite=Lax; Max-Age=3600; Secure';
 const h={'content-type':'text/html; charset=utf-8','content-security-policy':"default-src 'self'; form-action 'self'; frame-ancestors 'none'"};
 const cfg=fetch=>({APEX_AUTHORITY_ENABLED:'1',[authorityBinding]:{fetch}});
 test('authority is distinct, disabled by default and does not extend Pages routing',async()=>{
@@ -24,7 +24,7 @@ test('authority is distinct, disabled by default and does not extend Pages routi
 test('ordinary Login V2 navigation uses only the fixed private authority and preserves required policy',async()=>{
   const env=cfg(async request=>{
     assert.equal(request.url,authorityOrigin+'/ui/v2/login/login?authRequest=fixture');
-    assert.equal(request.headers.get('cookie'),'__Host-ou_csrf=synthetic; ou_login_sid=session%3Atoken');
+    assert.equal(request.headers.get('cookie'),'__Host-ou_csrf=synthetic; __Host-ou_login_sid=session%3Atoken');
     for(const key of ['authorization','referer','x-forwarded-host','x-forwarded-for','x-openurain-ops-token'])
       assert.equal(request.headers.has(key),false);
     assert.equal(request.redirect,'manual');
@@ -33,7 +33,7 @@ test('ordinary Login V2 navigation uses only the fixed private authority and pre
     return new Response('<form></form>',{status:200,headers});
   });
   const r=await forwardAuthority(req('/ui/v2/login/login?authRequest=fixture&entry=navigation',{headers:{
-    cookie:'__Host-ou_csrf=synthetic; __Host-urain=unrelated; ou_login_sid=session%3Atoken; marketing=unrelated',
+    cookie:'__Host-ou_csrf=synthetic; __Host-urain=unrelated; __Host-ou_login_sid=session%3Atoken; ou_login_sid=legacy; marketing=unrelated',
     authorization:'not-forwarded',referer:'https://openurain.com/private','x-forwarded-host':'unrelated','x-forwarded-for':'unrelated',
     'x-openurain-ops-token':'unrelated',
   }}),env);
@@ -100,7 +100,7 @@ test('traced browser handoff and native grant/revoke use exact methods, paths an
     }
     if(url.pathname==='/ui/v2/login/callback'){
       assert.equal(url.search,'?ticket=synthetic');
-      assert.equal(request.headers.get('cookie'),'ou_login_sid=session%3Atoken');
+      assert.equal(request.headers.get('cookie'),'__Host-ou_login_sid=session%3Atoken');
       return new Response(null,{status:302,headers:{location:callback+'?code=fixture-code&state=fixture-state'}});
     }
     assert.ok(url.pathname==='/oauth/v2/token'||url.pathname==='/oauth/v2/revoke');
@@ -117,7 +117,7 @@ test('traced browser handoff and native grant/revoke use exact methods, paths an
     assert.equal(initial.status,302);
     assert.equal(initial.headers.get('location'),'/ui/v2/login/login?authRequest=fixture');
     const result=await forwardAuthority(req('/ui/v2/login/callback?ticket=synthetic&tracking=discard',{
-      headers:{cookie:'ou_login_sid=session%3Atoken; __Host-urain=not-authority'}
+      headers:{cookie:'__Host-ou_login_sid=session%3Atoken; __Host-urain=not-authority'}
     }),env);
     assert.equal(result.status,302);
     assert.equal(result.headers.get('location'),(id===wc?'/account/callback':nativeCallback)+'?code=fixture-code&state=fixture-state');
