@@ -5,9 +5,11 @@ import {canonicalIngressIp,authorityIngressContract,ingressKey} from './authorit
 export function originalVisitor(request){
   const cf=request.cf;
   if(!cf||typeof cf.colo!=='string'||!/^[A-Z]{3}$/.test(cf.colo)||
-     cf.worker?.upstream_zone||request.headers.has('cf-worker')||request.headers.has('x-real-ip')||
+     cf.worker?.upstream_zone||request.headers.has('cf-worker')||
      request.headers.has('cf-connecting-ipv6'))return null;
   const ip=canonicalIngressIp(request.headers.get('cf-connecting-ip'));
+  // The alias can veto conflicting metadata, never supply the visitor address.
+  if(request.headers.has('x-real-ip')&&canonicalIngressIp(request.headers.get('x-real-ip'))!==ip)return null;
   return !ip||ip==='2a06:98c0:3600::103'?null:ip;
 }
 

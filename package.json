@@ -11,6 +11,7 @@
     "check": "astro check",
     "build": "astro build",
     "preview": "astro preview",
+    "build:account-route": "astro build && node platform/apex/build.mjs --route",
     "build:account-candidate": "astro build && node platform/apex/build.mjs",
     "build:account-composition": "astro build && node platform/apex/build-composition.mjs"
   },
