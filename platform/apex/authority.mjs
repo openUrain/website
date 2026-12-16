@@ -22,6 +22,13 @@ const entries=new Map([
   [LOGIN+'/recovery',{GET:new Set(['authRequest']),POST:new Set()}],
   [LOGIN+'/reset-password',{GET:new Set(['authRequest']),POST:new Set()}],
   [LOGIN+'/callback',{GET:new Set(['ticket'])}],
+  [LOGIN+'/security',{GET:new Set()}],
+  [LOGIN+'/security/change-password',{POST:new Set()}],
+  [LOGIN+'/security/revoke-sessions',{POST:new Set()}],
+  [LOGIN+'/logout',{GET:new Set(),POST:new Set()}],
+  [LOGIN+'/register',{GET:new Set(['authRequest']),POST:new Set()}],
+  [LOGIN+'/verify-email',{GET:new Set(['authRequest']),POST:new Set()}],
+  [LOGIN+'/resend-verification',{POST:new Set()}],
   [DISCOVERY,{GET:new Set()}],
   [JWKS,{GET:new Set()}],
   [AUTHORIZE,{GET:authorizing}],
@@ -31,6 +38,13 @@ const entries=new Map([
 const navigation=new Map([
   [LOGIN+'/login',new Set(['authRequest','notice'])],
 ]);
+const enrollmentPaths=new Set(['/register','/verify-email','/resend-verification'].map(x=>LOGIN+x));
+const securityPaths=new Set(['/security','/security/change-password','/security/revoke-sessions','/logout'].map(x=>LOGIN+x));
+export const isEnrollmentPath=path=>enrollmentPaths.has(path);
+export function routeEnabled(path,env){
+  return (!securityPaths.has(path)||env?.APEX_SECURITY_UI_ENABLED==='1')&&
+    (!enrollmentPaths.has(path)||env?.APEX_ENROLLMENT_UI_ENABLED==='1');
+}
 const proofQuery=new Set(['code','state','iss']);
 const isLogin=path=>path.startsWith(LOGIN+'/');
 const isMachine=path=>path===TOKEN||path===REVOKE;
@@ -103,10 +117,14 @@ function safeLocation(value,path,method) {
   if(url.origin!==apexOrigin)throw Error('location authority');
   if(path===LOGIN+'/login' && method==='POST' && url.pathname==='/account' && !url.search)return '/account';
   const keys=navigation.get(url.pathname);
-  const resetRedirect=method==='POST'&&path===LOGIN+'/reset-password'&&url.pathname===LOGIN+'/login'&&
-    url.searchParams.get('notice')==='password_reset';
-  if(!keys || !(path===AUTHORIZE||resetRedirect))throw Error('location authority');
-  url.search=filteredQuery(url,keys);
+  const notice=method==='POST'&&url.pathname===LOGIN+'/login'?({
+    [LOGIN+'/reset-password']:'password_reset',
+    [LOGIN+'/logout']:'logged_out',
+    [LOGIN+'/verify-email']:'verified',
+  })[path]:undefined;
+  const noticeRedirect=notice!==undefined&&url.searchParams.get('notice')===notice;
+  if(!keys || !(path===AUTHORIZE||noticeRedirect))throw Error('location authority');
+  url.search=filteredQuery(url,notice==='logged_out'?new Set(['notice']):keys);
   if(path===AUTHORIZE&&!url.searchParams.has('authRequest'))throw Error('missing login continuation');
   return url.pathname+url.search;
 }
@@ -165,9 +183,12 @@ function relay(response,path,method) {
 export const authorityPaths=Object.freeze([...entries.keys()]);
 export const isSignedAuthorityPath=path=>isLogin(path)&&Object.hasOwn(entries.get(path)??{},'POST');
 export const isMachineAuthorityPath=isMachine;
+export const isEnrollmentSignedGet=(path,method,env)=>method==='GET'&&env?.APEX_ENROLLMENT_UI_ENABLED==='1'&&
+  [LOGIN+'/login',LOGIN+'/register',LOGIN+'/verify-email'].includes(path);
 export async function forwardAuthority(request,env,{trustedIngress,ingressVerifier,signIngress}={}) {
   const url=new URL(request.url), route=entries.get(url.pathname);
   if(url.origin!==apexOrigin||url.username||url.password||url.hash||!route)return responseFailure(404);
+  if(!routeEnabled(url.pathname,env))return responseFailure(404);
   if(!Object.hasOwn(route,request.method))return responseFailure(405);
   const machine=isMachine(url.pathname);
   const binding=env?.[machine?machineBinding:authorityBinding];
@@ -180,6 +201,23 @@ export async function forwardAuthority(request,env,{trustedIngress,ingressVerifi
   const headers=new Headers();
   for(const key of allowedOwnHeaders)if(request.headers.has(key))headers.set(key,request.headers.get(key));
   if(cookies)headers.set('cookie',cookies);
+  async function attachIngress(proofBody){
+    const facts={method:request.method,path:url.pathname,body:proofBody};
+    let marker=trustedIngress;
+    if(typeof signIngress==='function')marker=await signIngress(facts);
+    else if(!await ingressVerifier?.verify(marker,facts))return false;
+    if(typeof marker!=='string'||!/^[A-Za-z0-9_.-]{48,512}$/.test(marker))return false;
+    headers.set('x-openurain-authority-ingress',marker);
+    return true;
+  }
+  if(isEnrollmentSignedGet(url.pathname,request.method,env)){
+    // An unsigned login page is safe with enrollment CTAs withheld by Account.
+    // The enrollment pages themselves can never use the unsigned fallback.
+    if(trustedIngress||signIngress||isEnrollmentPath(url.pathname)){
+      try{if(!await attachIngress(new Uint8Array(0)))return responseFailure(503);}
+      catch{return responseFailure(503);}
+    }
+  }
   let body;
   if(request.method==='POST'){
     const origin=headers.get('origin'),site=headers.get('sec-fetch-site');
@@ -197,13 +235,8 @@ export async function forwardAuthority(request,env,{trustedIngress,ingressVerifi
     try {body=await boundedBody(request.body,MAX_BODY);} catch {return responseFailure(413);}
     if(!body.byteLength)return responseFailure(400);
     if(isLogin(url.pathname)){
-      try {
-        const facts={method:request.method,path:url.pathname,body};
-        if(typeof signIngress==='function')trustedIngress=await signIngress(facts);
-        else if(!await ingressVerifier.verify(trustedIngress,facts))return responseFailure(503);
-        if(typeof trustedIngress!=='string'||!/^[A-Za-z0-9_.-]{48,512}$/.test(trustedIngress))return responseFailure(503);
-      } catch { return responseFailure(503); }
-      headers.set('x-openurain-authority-ingress',trustedIngress);
+      try {if(!await attachIngress(body))return responseFailure(503);}
+      catch{return responseFailure(503);}
     }
     if(!isLogin(url.pathname)&&(origin!==null||site!==null||!nativeBody(url.pathname,body,env)))return responseFailure(400);
   }

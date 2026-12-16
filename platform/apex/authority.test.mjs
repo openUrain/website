@@ -266,5 +266,5 @@ test('recovery is signed independently of login; invite signup and native fallba
   const reject=cfg(()=>assert.fail('native machine request or registration reached credential service'));
   assert.equal((await forwardAuthority(req('/oauth/v2/token',{method:'POST',body:new URLSearchParams({grant_type:'refresh_token'})}),reject)).status,503);
   assert.equal((await forwardAuthority(req('/ui/v2/login/register'),reject)).status,404);
-  await assert.rejects(ingress.sign({trustedIp:'192.0.2.55',method:'POST',path:'/ui/v2/login/register',body}));
+  await assert.rejects(ingress.sign({trustedIp:'192.0.2.55',method:'GET',path:'/ui/v2/login/register',body}));
 });

@@ -70,3 +70,71 @@ test('Pages signs exact body, private authority verifies it, and machine is inde
   assert.equal((await pages.fetch(make('/oauth/v2/revoke',revoke),options)).status,200);
   assert.deepEqual(seen,[discovery,login,'native revoke']);
 });
+test('scoped security and enrollment use exact signed methods across Pages and private authority',async()=>{
+  const paths='/ui/v2/login/';
+  const opts={...env,APEX_SECURITY_UI_ENABLED:'1',APEX_ENROLLMENT_UI_ENABLED:'1'};
+  const checker=await authorityIngressContract(ingressKey(key));
+  const receipts=[];
+  const wire={...opts,APEX_AUTHORITY_ORIGIN:{async fetch(request){
+    const url=new URL(request.url);
+    const part=url.pathname.slice(paths.length);
+    const marker=request.headers.get('x-openurain-authority-ingress');
+    const query=Object.fromEntries(url.searchParams);
+    assert.equal(query.email,undefined);
+    if(part==='security')assert.equal(marker,null);
+    else if(part==='login'&&!marker)assert.equal(request.method,'GET');
+    else {
+      const body=new Uint8Array(await request.arrayBuffer());
+      const verdict=await checker.verify(marker,{method:request.method,path:url.pathname,body});
+      assert.equal(verdict?.ip,'192.0.2.9');
+      assert.equal(request.method==='GET',body.length===0);
+    }
+    receipts.push([request.method,part,query,Boolean(marker)]);
+    if(part==='logout'&&request.method==='POST')return new Response(null,{status:302,headers:{
+      location:paths+'login?notice=logged_out&authRequest=untrusted',
+      'set-cookie':'__Host-ou_login_sid=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0',
+    }});
+    if(part==='verify-email'&&request.method==='POST')return new Response(null,{status:302,headers:{
+      location:paths+'login?notice=verified&authRequest=fixture&email=remove',
+    }});
+    return new Response('<form></form>',{headers:{'content-type':'text/html','content-security-policy':"frame-ancestors 'none'"}});
+  }}};
+  const invoke=(part,init={},config=opts,cf={colo:'SIN'})=>pages.fetch(make(paths+part,init,cf),{
+    ...config,ASSETS:{fetch:()=>new Response(null,{status:404})},APEX_AUTHORITY_RELAY:{fetch:r=>authority.fetch(r,{...wire,APEX_ENROLLMENT_UI_ENABLED:config.APEX_ENROLLMENT_UI_ENABLED})},
+  });
+  const ven={headers:{'cf-connecting-ip':'192.0.2.9','x-openurain-authority-ingress':'caller marker ignored'}};
+  const submit=(via={})=>({method:'POST',headers:{...ven.headers,origin:apexOrigin,...via},body:new URLSearchParams({csrf:'fixture'})});
+  assert.equal((await invoke('security',{},env)).status,404);
+  assert.equal((await invoke('register',ven,env)).status,404);
+  assert.equal((await invoke('login',{},opts,{})).status,200);
+  assert.deepEqual(receipts.at(-1),['GET','login',{},false]);
+  assert.equal((await invoke('register',{},opts,{})).status,403);
+  assert.equal((await invoke('verify-email',ven,{...opts,APEX_INGRESS_VERIFIED:'0'})).status,503);
+  assert.equal((await invoke('security?email=private',ven)).status,200);
+  assert.deepEqual(receipts.at(-1),['GET','security',{},false]);
+  for(const part of ['login','register','verify-email']){
+    assert.equal((await invoke(part+'?authRequest=fixture&email=private',ven)).status,200);
+    assert.deepEqual(receipts.at(-1),['GET',part,{authRequest:'fixture'},true]);
+  }
+  assert.equal((await invoke('security/change-password',ven)).status,405);
+  assert.equal((await invoke('security/revoke-sessions',submit({origin:'https://other.invalid'}))).status,403);
+  for(const part of ['security/change-password','security/revoke-sessions','register','resend-verification']){
+    assert.equal((await invoke(part+'?email=discard',submit())).status,200);
+    assert.deepEqual(receipts.at(-1),['POST',part,{},true]);
+  }
+  const verification=await invoke('verify-email',submit());
+  assert.equal(verification.status,302);
+  assert.equal(verification.headers.get('location'),paths+'login?notice=verified&authRequest=fixture');
+  const logout=await invoke('logout',submit());
+  assert.equal(logout.status,302);
+  assert.equal(logout.headers.get('location'),paths+'login?notice=logged_out');
+  assert.equal(logout.headers.getSetCookie().length,1);
+  assert.match(logout.headers.getSetCookie()[0],/Max-Age=0/);
+  for(const denied of ['register/','security/anything','account/avatar/callback','logout/callback']){
+    assert.equal((await invoke(denied,ven)).status,404);
+  }
+  const marker=await checker.sign({method:'GET',path:paths+'register',trustedIp:'192.0.2.9',body:new Uint8Array()});
+  assert.equal(await checker.verify(marker,{method:'GET',path:paths+'verify-email',body:new Uint8Array()}),null);
+  assert.equal(await checker.verify(marker,{method:'POST',path:paths+'register',body:new Uint8Array([1])}),null);
+  await assert.rejects(checker.sign({method:'GET',path:paths+'security',trustedIp:'192.0.2.9',body:new Uint8Array()}));
+});
