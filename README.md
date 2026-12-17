@@ -18,7 +18,7 @@ npm run preview
 
 Astro 将品牌首页 `/`、产品目录 `/products`、产品详情 `/products/zibblu`、`/products/stratide`，以及 404 和 sitemap 静态生成到 `dist/`。预览命令在构建后运行。默认构建同时生成带脚本哈希的 Pages 响应头。主站使用 [Account Worker Route](platform/apex/ROUTES.md) 处理认证，静态预览不提供真实登录。
 
-首页和产品页的 Zibblu 图标取自客户端 `apps/desktop/src-tauri/icons/icon.png`，聊天、窄屏、私密会话和视频编辑器使用 `assets/showcase/preview-*.png` 的开发版示例。更新时一起核对社交分享图、实际 Release 和各平台签名状态，避免把预览当作已发布界面。
+首页和产品页共用 `src/data/products.ts` 中的 Zibblu 发行版本和下载地址。
 
 ## Cloudflare Pages
 
@@ -49,6 +49,6 @@ Astro 将品牌首页 `/`、产品目录 `/products`、产品详情 `/products/z
 ## 品牌与产品资料
 
 - 官网标志和字标裁自组织的[原始 Logo](https://github.com/openUrain/.github/blob/main/profile/openUrain.png)。首页将原标志的两部分制成立体图，与水纹分层显示。系统开启减少动态效果或关闭脚本时，首页显示静态图。
-- Zibblu 使用其[桌面应用图标](https://github.com/openUrain/Zibblu/blob/main/apps/desktop/src-tauri/icons/icon.png)，功能描述依据[项目 README](https://github.com/openUrain/Zibblu#readme)和[安全说明](https://github.com/openUrain/Zibblu/blob/main/docs/SECURITY.md)。展示图来自 [v0.1.15 对应桌面前端](https://github.com/openUrain/Zibblu/tree/fdc5ee0/apps/desktop)，在 Windows Edge 中以合成数据渲染会话、文件续传、局域网邀请和跨会话许可。未连接真实用户或模型服务。旧站的四张编号图片仅供链接兼容。更新版本时对照 [Releases](https://github.com/openUrain/Zibblu/releases) 核实每个文件名、签名状态和校验文件。
+- Zibblu 使用 [v0.1.16 客户端图标](https://github.com/openUrain/Zibblu/blob/v0.1.16/apps/desktop/src-tauri/icons/icon.png)和[界面截图](https://github.com/openUrain/Zibblu/tree/main/assets/showcase)。聊天、文件、视频和助手回复均为示例。更新时对照 [GitHub Releases](https://github.com/openUrain/Zibblu/releases) 核对文件名、签名状态、校验文件与社交分享图。
 - Stratide 使用现有 Windows 应用图标。界面取自 Dashboard 主线提交 `18e6cb4`。使用本地 `synthetic` 数据展示研究草稿、委托、成交和每日账本，另用 `missing-nav` 展示缺失估值。窄屏展示账本详情，原表链接指向桌面图。数据仅供说明，未接入市场、券商或生产服务。
 - 产品资料、安装包和页面路径在 `src/data/products.ts` 维护。产品目录、详情页和 sitemap 共用这份清单。`src/pages/products/[id].astro` 加载相应的产品组件，通用排版和配色见 `src/styles/site.css`。更新标志或标题时，同步检查 `public/images/` 下三张 `*-social.png` 分享图与对应替代文本。分享图使用官网标志和产品插画，尺寸均为 1200 × 630。

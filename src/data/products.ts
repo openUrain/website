@@ -28,7 +28,7 @@ export type Product = ProductInfo & (
 );
 
 const repo = `${site.github}/Zibblu`;
-const version = '0.1.15';
+const version = '0.1.16';
 const assets = `${repo}/releases/download/v${version}`;
 
 export const products: Product[] = [
@@ -55,7 +55,7 @@ export const products: Product[] = [
       downloads: [
         { platform: 'Windows', note: '10 / 11 · x64 · unsigned EXE', href: `${assets}/Zibblu_${version}_windows-x64_Setup.exe` },
         { platform: 'Linux', note: 'Debian / Ubuntu · amd64 · DEB', href: `${assets}/Zibblu_${version}_linux-amd64.deb` },
-        { platform: 'Android', note: 'arm64-v8a · test-signed APK', href: `${assets}/Zibblu_${version}_android-arm64-v8a-debug.apk` },
+        { platform: 'Android', note: 'arm64-v8a · test-signed APK. Back up chats before uninstalling.', href: `${assets}/Zibblu_${version}_android-arm64-v8a-debug.apk` },
         { platform: 'iOS', note: '16.4+ · arm64 · unsigned test IPA · sign to install', href: `${assets}/Zibblu_${version}_ios-arm64-unsigned.ipa` },
       ],
     },
