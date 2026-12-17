@@ -1,169 +1,126 @@
 ---
 import { products, productPath } from '../data/products';
+const curves = Array.from({length: 34}, (_, i) => {
+  const u = i / 33;
+  return `M-60 ${180 + 348*u} C255 ${55 + 470*u}, 318 ${670 - 270*u}, 760 ${435 + 75*u} S1260 ${60 + 460*u}, 1510 ${172 + 162*u}`;
+});
 ---
-<section class="banner" id="products" aria-label="Featured products">
-  <div class="container stage">
-    <div class="chooser" role="group" aria-label="Preview a product" hidden>
-      {products.map(({id, icon, name}, index) =>
-        <button type="button" aria-controls={id} aria-pressed={index === 0}>
-          <img src={icon} alt="" width="26" height="26" />{name}
-        </button>
-      )}
-    </div>
-    <h1 class="visually-hidden">Software by openUrain</h1>
-    {products.map(({id, name, artwork, headline, summary}, index) => (
-      <article id={id} aria-label={name} data-front={index === 0 ? '' : undefined}>
-        <div class="copy">
-          <h2><a href={productPath(id)} aria-label={`${headline.join(" ")} Explore ${name}`}>
-            {headline[0]} <span>{headline[1]}</span>
-          </a></h2>
-          <p>{summary}</p>
-          {id === 'zibblu'
-            ? <a class="action" href="/products/zibblu#download">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 3v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>
-                </svg>
-                Download Zibblu
-              </a>
-            : <a class="action" href="/products/stratide">Explore Stratide</a>}
-        </div>
-        <figure>
-          <picture>
-            <source media="(max-width: 37rem)" srcset={artwork.compact.src} width={artwork.compact.width} height={artwork.compact.height} />
-            <img src={artwork.src} alt={artwork.alt} width={artwork.width} height={artwork.height} fetchpriority={index === 0 ? 'high' : 'auto'} />
-          </picture>
-          <figcaption>{artwork.caption}</figcaption>
-        </figure>
-      </article>
-    ))}
-  </div>
+<section class="sky" aria-labelledby="name">
+  <svg class="tide" viewBox="0 0 1440 520" preserveAspectRatio="none" fill="none" aria-hidden="true">
+    {curves.map(d => <path {d} stroke="currentColor" stroke-width="1" />)}
+  </svg>
+  <h1 id="name" aria-label="openUrain">
+    <span>open</span><span class="letter" aria-hidden="true"><span>U</span>
+      <img src="/images/openurain-base.webp" width="1120" height="1120" alt="" fetchpriority="high" />
+      <img src="/images/openurain-cap.webp" width="1120" height="1120" alt="" fetchpriority="high" />
+    </span><span>rain</span>
+  </h1>
+  <p>Messaging and market research tools <br />you can run on your own hardware.</p>
+</section>
+<section id="products" aria-label="Our products">
+  {products.map(({id, name, icon, summary, artwork}) => (
+    <article class={id}>
+      <div class="heading">
+        <h2><a href={productPath(id)}><img src={icon} alt="" width="66" height="66" />{name}</a></h2>
+        <a class="action" href={productPath(id) + (id === 'zibblu' ? '#download' : '#research')}>
+          {id === 'zibblu' ? 'Download Zibblu' : 'Explore research'}
+        </a>
+      </div>
+      <p>{summary}</p>
+      <a class="screen" href={productPath(id)} aria-label={`Explore ${name}`}>
+        <picture>
+          <img src={artwork.src} alt={artwork.alt} width={artwork.width} height={artwork.height} />
+        </picture>
+      </a>
+    </article>
+  ))}
 </section>
 
 <script>
-  const stage = document.querySelector<HTMLElement>('.stage')!;
-  const chooser = stage.querySelector<HTMLElement>('.chooser')!;
-  const buttons = [...chooser.querySelectorAll('button')];
-  const slides = [...stage.querySelectorAll('article')];
-  function show(index: number) {
-    slides.forEach((slide, i) => {
-      slide.inert = i !== index;
-      slide.toggleAttribute('data-front', i === index);
-      buttons[i].setAttribute('aria-pressed', String(i === index));
-    });
-  }
-  chooser.hidden = false;
-  stage.setAttribute('data-ready', '');
-  show(0);
-  buttons.forEach((button, i) => {
-    button.addEventListener('click', () => show(i));
-    button.addEventListener('keydown', event => {
-      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-      event.preventDefault();
-      const next = (i + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
-      buttons[next].focus();
-      show(next);
-    });
+  const sky = document.querySelector<HTMLElement>('.sky')!;
+  const motion = matchMedia('(prefers-reduced-motion: no-preference) and (pointer: fine)');
+  const letter = sky.querySelector<HTMLElement>('.letter')!;
+  sky.addEventListener('pointermove', event => {
+    if (!motion.matches) return;
+    const box = sky.getBoundingClientRect();
+    const x = (event.clientX - box.left) / box.width - .5;
+    const y = (event.clientY - box.top) / box.height - .5;
+    letter.style.transform = `perspective(650px) rotateY(${x * 36}deg) rotateX(${y * -36}deg) rotate(${x * 9}deg)`;
   });
-  let start: Touch | undefined;
-  stage.addEventListener('touchstart', e => {
-    start = e.touches.length === 1 ? e.touches[0] : undefined;
-  }, { passive: true });
-  stage.addEventListener('touchend', e => {
-    const end = e.changedTouches[0];
-    if (start && end && Math.abs(start.clientY - end.clientY) < 38 && Math.abs(start.clientX - end.clientX) > 62)
-      show(start.clientX > end.clientX ? 1 : 0);
-    start = undefined;
-  });
+  sky.addEventListener('pointerleave', () => { letter.style.transform = ''; });
 </script>
 
 <style>
-  .visually-hidden { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-  .banner {
-    overflow: clip;
-    background: radial-gradient(ellipse 60% 90% at 80% 54%, #afd9ff, transparent 97%), #f1f7ff;
-  }
-  .stage { position: relative; padding-block: clamp(4rem, 7vw, 7.25rem); }
-  .stage[data-ready], article {
-    display: grid;
-    grid-template-columns: 41% 55%;
-    column-gap: 4%;
-    align-items: center;
-  }
-  .stage[data-ready] { grid-template-rows: auto auto auto; align-content: center; }
-  .chooser {
-    grid-area: 1 / 1;
-    align-self: end;
-    justify-self: start;
-    margin-bottom: clamp(1.5rem, 2.6vw, 2.5rem);
-    padding: 4px;
-    border-radius: 18px;
-    background: #dfeaf8;
-  }
-  .chooser:not([hidden]) { display: flex; }
-  button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 clamp(.8rem, 1.5vw, 1.2rem);
-    gap: .5rem;
-    border: none;
-    border-radius: 14px;
-    min-height: 44px;
-    font-family: inherit;
-    font-size: .95rem;
-    font-weight: 590;
-    background: transparent;
-    color: #425677;
-    cursor: pointer;
-  }
-  button img { border-radius: 7px; }
-  button:hover { color: #0046b5; }
-  [aria-pressed="true"] { color: var(--ink); background: white; box-shadow: 0 3px 8px #15396e14; }
-  [data-ready] article { display: contents; }
-  [data-ready] .copy { grid-area: 2 / 1; }
-  [data-ready] article:not([data-front]) .copy { visibility: hidden; }
-  .copy { position: relative; z-index: 2; }
-  h2 { font-size: clamp(2.6rem, 5.15vw, 4.7rem); line-height: 1.01; font-weight: 680; letter-spacing: -.04em; }
-  #stratide h2 { font-size: clamp(2rem, 4.07vw, 3.68rem); }
-  h2 a { color: inherit; font-weight: inherit; }
-  h2 span { display: block; color: #0766da; }
-  p { max-width: 36ch; margin: 1.25rem 0 1.6rem; line-height: 1.5; }
-  .action { background: #0966d9; border-radius: 16px; min-height: 54px; font-weight: 600; }
-  .action:hover { background: #004bad; }
-  figure { position: relative; }
-  [data-ready] figure { grid-area: 1 / 2 / -1; }
-  picture {
-    display: block;
-    background: white;
-    border-radius: 15px;
+  .sky {
+    position: relative;
+    isolation: isolate;
     overflow: hidden;
-    box-shadow: 0 24px 55px -17px #133c7747;
+    text-align: center;
+    color: #fff;
+    background: radial-gradient(ellipse 85% 120% at 50% 121%, #71caff 0%, #1163ee 54%, #142ed6 100%);
+    padding: clamp(3rem, 5vw, 6rem) 0 clamp(4rem, 7.8vw, 9rem);
   }
-  figure img { width: 100%; }
-  figcaption { position: absolute; width: 100%; color: #3c5675; }
-  [data-ready] [data-front] figure { z-index: 1; }
-  [data-ready] article:not([data-front]) figure { transform: translate(9%, -10%) rotate(6deg) scale(.94); }
-  [data-ready] article:not([data-front]) figcaption { visibility: hidden; }
-  .stage:not([data-ready]) article + article { margin-top: 5rem; }
+  .tide { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; color: #adf2ff; opacity: .34; }
+  h1 {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    line-height: 1;
+    font-size: min(17.8vw, 19rem);
+    font-weight: 730;
+    letter-spacing: -.066em;
+    padding-right: .08em;
+  }
+  .letter {
+    position: relative;
+    display: grid;
+    width: .93em;
+    flex: none;
+    margin: .04em -.016em 0 .058em;
+    filter: brightness(1.32) drop-shadow(0 .035em .055em #07147b73);
+  }
+  .letter > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .letter img { width: 100%; grid-area: 1 / 1; }
+  .sky p { color: white; font-size: clamp(1.04rem, 1.52vw, 1.55rem); font-weight: 480; line-height: 1.4; margin: 2.35vw auto 0; letter-spacing: -.02em; }
+  #products { display: grid; grid-template-columns: 1fr 1fr; }
+  article { overflow: hidden; padding: clamp(2rem, 4vw, 5rem) 4.5vw 0; }
+  article.zibblu { background: #e3f4ff; }
+  article.stratide { background: #e2f6bf; }
+  .heading { display: flex; align-items: center; flex-wrap: wrap; gap: .85rem 1.25rem; justify-content: space-between; }
+  h2 { font-size: clamp(2.2rem, 4vw, 5rem); font-weight: 660; letter-spacing: -.055em; }
+  h2 a { display: flex; align-items: center; gap: .28em; color: inherit; font-weight: inherit; }
+  h2 img { width: 1.05em; border-radius: 25%; }
+  .action { background: #111e36; min-height: 46px; border-radius: 2rem; padding: .68rem 1.3rem; font-size: .95rem; }
+  .action:hover { background: #0756cf; }
+  article p { line-height: 1.45; max-width: 40ch; color: #283850; margin: 1.2rem 0 2.4rem; }
+  .screen { display: block; border-radius: 15px 15px 0 0; box-shadow: 0 24px 60px -18px #1b305b55; }
+  .screen img { width: 100%; border-radius: inherit; }
+  .screen picture { display: block; aspect-ratio: 1.86; overflow: hidden; border-radius: inherit; }
   @media (prefers-reduced-motion: no-preference) {
-    figure { transition: transform .36s cubic-bezier(.22, .8, .26, 1); }
-    [data-ready] [data-front] .copy { animation: arrive .25s ease-out; }
-    @keyframes arrive { from { transform: translateY(7px); opacity: .55; } }
+    .letter { transition: transform .26s ease-out; }
+    .letter img:last-child { animation: settle-cap .85s ease-out; }
+    @keyframes settle-cap { from { transform: translate(10%, -22%) rotate(12deg); } }
+    .screen { transition: transform .32s cubic-bezier(.2,.8,.35,1); }
+    .screen:is(:hover, :focus-visible), article:has(h2 a:hover) .screen { transform: translateY(-.6rem) scale(1.03); }
   }
-  @media (max-width: 58rem) {
-    .stage, .stage[data-ready], article { grid-template-columns: 100%; padding-block: 2rem 4rem; text-align: center; }
-    .stage[data-ready] { grid-template-rows: auto auto auto; }
-    .chooser { justify-self: center; margin-bottom: 1.5rem; }
-    h2 { font-size: clamp(2.65rem, 9vw, 4rem); }
-    #stratide h2 { font-size: clamp(1.85rem, 8.2vw, 3.4rem); }
-    p { margin: 1rem auto 1.25rem; text-wrap: balance; }
-    figure, [data-ready] figure { grid-area: 3 / 1; width: 88%; margin: 3.4rem auto 0; }
-    [data-ready] article:not([data-front]) figure { transform: translate(6%, -7%) rotate(5deg) scale(.95); }
+  @media (max-width: 68rem) {
+    article { padding-inline: 3vw; }
+    .action { font-size: .875rem; padding-inline: .9rem; }
+    h2 { font-size: 3.9vw; }
   }
-  @media (max-width: 37rem) {
-    figure, [data-ready] figure { width: min(83%, 21rem); margin-top: 3rem; }
-    picture { aspect-ratio: 960 / 1612; }
-    figure img { height: 100%; object-fit: contain; }
-    button { padding-inline: .7rem; font-size: .88rem; }
+  @media (max-width: 52rem) {
+    #products { grid-template-columns: 100%; }
+    .sky { padding-block: 4rem 5rem; }
+    .sky p { max-width: min(84vw, 32ch); margin-top: 1.5rem; text-wrap: balance; }
+    .sky br { display: none; }
+    article { padding: 2rem 6vw 0; }
+    h2 { font-size: clamp(1.75rem, 7.2vw, 3rem); }
+    article p { margin: 1rem 0 1.65rem; }
+    .heading { gap: .7rem; }
+    .screen picture { aspect-ratio: 1.5; }
+  }
+  @media (max-width: 23rem) {
+    article { padding-inline: 4.5vw; }
+    .action { padding-inline: .75rem; font-size: .8rem; }
   }
 </style>

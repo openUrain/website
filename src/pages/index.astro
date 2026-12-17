@@ -6,55 +6,16 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 <SiteLayout title={`${site.name} — ${site.tagline}`}>
   <main id="main-content" tabindex="-1">
     <BrandBanner />
-    <section class="container highlights" aria-label="Inside our products">
-      <article>
-        <a href="/products/zibblu#editor">
-          <img src="/images/showcase/zibblu-editor.png" alt="Video timeline with a mountain scene" width="2160" height="1440" loading="lazy" />
-          <h2>Zibblu’s video editor</h2>
-        </a>
-        <p>See how the development preview puts video frames and audio on one timeline so you can trim a clip before sending it.</p>
-      </article>
-      <article>
-        <a href="/products/stratide#research">
-          <img src="/images/showcase/stratide-research.png" alt="A sample research question in Stratide" width="1240" height="948" loading="lazy" />
-          <h2>Testing a trading idea</h2>
-        </a>
-        <p>Follow a simulated A-share order in Stratide, from the first research question to the day’s closing balance.</p>
-      </article>
-    </section>
     <section class="about" id="about" tabindex="-1" aria-labelledby="about-title">
       <div class="container">
-        <div class="about-brand">
-          <h2 id="about-title">About openUrain</h2>
-          <div aria-hidden="true">
-            <img src="/images/openurain-base.webp" alt="" width="1120" height="1120" loading="lazy" />
-            <img src="/images/openurain-cap.webp" alt="" width="1120" height="1120" loading="lazy" />
-          </div>
-        </div>
+        <h2 id="about-title">About openUrain</h2>
         <div>
-          <p>We’re openUrain. We build messaging and market research software that runs on your own hardware.</p>
-          <p>We design around what happens when a connection drops or a service is out of reach. Zibblu keeps saved conversations readable offline. Stratide lets you replay a trading idea with simulated funds on your PC or server.</p>
-          <p>We publish code, setup guides and release notes on GitHub so you can see how our software works and run it yourself.</p>
-          <a class="action" href={site.repositories}>Browse public projects</a>
+          <p>What should still work when you lose your connection?</p>
+          <p>That question guides our work at openUrain. We’re a group of developers building tools for people who want to keep their work and conversations on their own devices.</p>
+          <p>With Zibblu, you can still find a file in a saved chat on the train. With Stratide, you can replay a trading idea on your own PC and see what each order would have cost.</p>
+          <a class="action" href={site.repositories}>Browse our projects on GitHub</a>
         </div>
       </div>
     </section>
   </main>
 </SiteLayout>
-
-<style>
-  .highlights { display: grid; grid-template-columns: 1fr 1fr; gap: 3vw; padding-block: var(--space); }
-  .highlights a { display: block; color: var(--ink); overflow: clip; border-radius: 18px 18px 0 0; }
-  .highlights img { width: 100%; aspect-ratio: 1.55; object-fit: cover; object-position: center; border-radius: 18px; }
-  .highlights h2 { margin-block: 1.25rem .65rem; font-size: clamp(1.5rem, 2.3vw, 2.15rem); font-weight: 630; }
-  .highlights a:hover h2 { color: var(--blue); }
-  .about-brand { width: 38%; flex: none; }
-  .about-brand h2 { width: 100%; }
-  .about-brand div { display: grid; margin-top: 2rem; max-width: 14rem; }
-  .about-brand img { grid-area: 1 / 1; }
-  @media(max-width: 44rem) {
-    .highlights { grid-template-columns: 100%; gap: 2.25rem; }
-    .about-brand { width: 100%; display: flex; align-items: center; gap: 1rem; }
-    .about-brand div { width: 4rem; margin: 0; }
-  }
-</style>
