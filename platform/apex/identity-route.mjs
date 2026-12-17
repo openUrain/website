@@ -47,4 +47,3 @@ export default {async fetch(request,env){
     return await forwardAuthority(request,env,{signIngress:facts=>sign({...facts,trustedIp:visitor})});
   }catch{return responseFailure(503);}
 }};
-
