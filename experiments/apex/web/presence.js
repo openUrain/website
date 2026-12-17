@@ -66,16 +66,21 @@
     error.textContent = '';
     ++revision;
     try {
-      // Read the existing form only on demand. Never render or store its contents.
-      const page = await fetch('/account/security', options);
-      if (!page.ok) throw Error();
-      const doc = new DOMParser().parseFromString(await page.text(), 'text/html');
-      const csrf = doc.querySelector('form[action="/account/logout"][method="post"] input[name="csrf"]')?.value;
+      const challenge = await fetch('/account/logout', options);
+      if (!challenge.ok) throw Error();
+      const { csrf } = await challenge.json();
       if (!/^[a-f0-9]{64}$/.test(csrf)) throw Error();
-      await fetch('/account/logout', {
+      const result = await fetch('/account/logout', {
         ...options, method: 'POST', redirect: 'follow', body: new URLSearchParams({ csrf }),
       });
-    } catch { /* Check for expiry or a completed logout even if the network failed. */ }
+      const target = new URL(result.url);
+      if (!result.ok || !result.redirected || !['/account', '/account/'].includes(target.pathname) ||
+          target.search !== '?message=logout') throw Error();
+    } catch {
+      logout.disabled = false;
+      error.textContent = '无法确认注销，请重试或前往个人主页。';
+      return;
+    }
     const signedIn = await refresh();
     logout.disabled = false;
     if (signedIn === false) {

@@ -38,6 +38,7 @@ const entries=new Map([
 const navigation=new Map([
   [LOGIN+'/login',new Set(['authRequest','notice'])],
 ]);
+const mailPaths=new Set(['/register','/resend-verification','/recovery'].map(x=>LOGIN+x));
 const enrollmentPaths=new Set(['/register','/verify-email','/resend-verification'].map(x=>LOGIN+x));
 const securityPaths=new Set(['/security','/security/change-password','/security/revoke-sessions','/logout'].map(x=>LOGIN+x));
 export const isEnrollmentPath=path=>enrollmentPaths.has(path);
@@ -146,7 +147,11 @@ function nativeBody(path,bytes,env) {
 }
 function relay(response,path,method) {
   const status=response.status;
-  if(![200,302,303,400,401,403,404,405,413,415,429,502,503].includes(status))throw Error('unexpected status');
+  if(status===202){
+    // Login V2 cannot yet confirm mail delivery. Preserve the cooldown and retry guidance.
+    const type=response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+    if(method!=='POST'||!mailPaths.has(path)||!['text/html','application/json'].includes(type))throw Error('unexpected pending response');
+  }else if(![200,302,303,400,401,403,404,405,413,415,429,502,503].includes(status))throw Error('unexpected status');
   const headers=new Headers({'cache-control':'private, no-store','referrer-policy':'no-referrer'});
   const redirect=status===302||status===303;
   if(redirect){

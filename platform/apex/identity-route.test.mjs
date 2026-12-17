@@ -145,3 +145,27 @@ test('public discovery only advertises deployed code, refresh and revocation cap
   }
   assert.equal((await run(new Response('unavailable',{status:503}))).status,503);
 });
+
+test('only mail POSTs can relay uncertain delivery with the original feedback and normal CSP',async()=>{
+  const headers={origin:apexOrigin,'cf-connecting-ip':'192.0.2.17','content-type':'application/x-www-form-urlencoded'};
+  const send=(action,method='POST',mime='text/html',csp="frame-ancestors 'none'")=>route.fetch(
+    req(login+action,{method,headers,body:method==='POST'?'csrf_token=fixture':undefined}),{
+      ...env,APEX_AUTHORITY_INGRESS_KEY:randomBytes(32).toString('base64url'),
+      ACCOUNT_FORM_LIMIT:{limit:async()=>({success:true})},
+      APEX_AUTHORITY_ORIGIN:{fetch:async()=>new Response(mime==='application/json'?'{"ok":false}':'邮件可能已发出',{
+        status:202,headers:{'content-type':mime+'; charset=utf-8','content-security-policy':csp}})}
+    });
+  for(const action of ['register','resend-verification','recovery']){
+    const page=await send(action);
+    assert.equal(page.status,202);
+    assert.equal(await page.text(),'邮件可能已发出');
+    assert.match(page.headers.get('cache-control'),/no-store/);
+    const json=await send(action,'POST','application/json');
+    assert.equal(json.status,202);
+    assert.deepEqual(await json.json(),{ok:false});
+  }
+  for(const args of [['register','GET'],['login'],['verify-email'],['register','POST','image/svg+xml'],
+                     ['register','POST','text/html','']]){
+    assert.equal((await send(...args)).status,503);
+  }
+});

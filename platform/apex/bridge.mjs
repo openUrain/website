@@ -10,7 +10,7 @@ export const privateOrigin='https://apex-bff.openurain.internal:19453';
 const getPaths=['/account','/account/','/account/security','/account/sessions','/account/presence','/account/callback'];
 const formPaths=['/account/login','/account/profile','/account/logout','/account/revoke-others'];
 export const paths=[...getPaths,...formPaths,'/account/avatar'];
-const get=new Set([...getPaths,'/account/avatar']);
+const get=new Set([...getPaths,'/account/avatar','/account/logout']);
 const post=new Set([...formPaths,'/account/avatar']);
 const safeCookie=/^__Host-urain(?:-entry|-tx)?=[a-f0-9]{0,64}; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=\d{1,4}$/;
 const requestHeaders=['origin','sec-fetch-site','sec-fetch-mode','sec-fetch-dest','content-type','user-agent'];

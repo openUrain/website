@@ -193,6 +193,9 @@ test('Pages service fetch and one VPC target reach real private mTLS + canonical
   assert.ok(identityRequests>=3);
   alive=false;
   assert.equal((await get('/account',cookie)).status,503);
+  const challenge=await pages.fetch(makeRequest('/account/logout',{headers:{cookie,'sec-fetch-site':'same-origin'}}),edge);
+  assert.equal(challenge.status,200);
+  assert.deepEqual(await challenge.json(),{csrf});
   assert.equal((await post('/account/logout',cookie,{csrf})).status,303);
   alive=true;
   assert.deepEqual(await (await get('/account/presence',cookie)).json(),{signedIn:false});

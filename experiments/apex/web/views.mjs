@@ -53,7 +53,7 @@ export function signedOut({csrf,preview,message,authority=issuer}) {
       </form>
       <div class="entry-links">
         <a href="${authority}/ui/v2/login/recovery">忘记密码？</a>
-        <a href="${authority}/ui/v2/login/security">账户安全</a>
+        <a href="${authority}/ui/v2/login/security">账号安全</a>
       </div>
     </div>
   </main>`,{preview,message});

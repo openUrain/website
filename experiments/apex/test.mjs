@@ -90,3 +90,48 @@ test('Device management has one entry inside account security and keeps its pare
     assert.ok(nav.includes(`aria-current="${current}" href="/account/security"`));
   }
 });
+
+test('website logout uses a same-origin challenge even after expiry and never depends on the issuer',async()=>{
+  const {flow,store,tick}=setup();
+  const token=await store.create('s1',300,'phone');
+  const live=await store.session(token);
+  const session='__Host-urain='+token;
+  const handler=createHandler({flow,store,accounts:{active(){throw Error('offline');},profile(){throw Error('offline');}}});
+  const request=(cookie,site='same-origin',body)=>handler(new Request(apex+'/account/logout',{
+    method:body?'POST':'GET',body,headers:{cookie,origin:apex,'sec-fetch-site':site,...(body?{
+      'content-type':'application/x-www-form-urlencoded','content-length':String(body.length)}:{})}}));
+  for(const site of ['same-site','cross-site','none']){
+    assert.equal((await request(session,site)).status,403);
+    assert.equal((await request(session,site,'csrf='+live.csrf)).status,403);
+  }
+  const challenge=await request(session);
+  assert.match(challenge.headers.get('cache-control'),/no-store/);
+  assert.equal(challenge.headers.has('set-cookie'),false);
+  assert.deepEqual(await challenge.json(),{csrf:live.csrf});
+  assert.ok(await store.session(token));
+  const fresh=opaque();
+  assert.equal((await request(session+'; __Host-urain-entry='+fresh,'same-origin','csrf='+fresh)).status,403);
+  tick(301);
+  assert.equal((await request(session,'same-origin','csrf='+live.csrf)).status,403);
+  const expired=await request(session);
+  const {csrf}=await expired.json();
+  assert.match(csrf,/^[a-f0-9]{64}$/);
+  assert.notEqual(csrf,live.csrf);
+  const entry=expired.headers.get('set-cookie').split(';')[0];
+  assert.equal(entry,'__Host-urain-entry='+csrf);
+  assert.equal((await request(session,'same-origin','csrf='+csrf)).status,403);
+  assert.equal((await request(entry,'same-origin','csrf='+csrf+'&csrf='+csrf)).status,403);
+  const res=await request(entry,'same-origin','csrf='+csrf);
+  assert.equal(res.status,303);
+  assert.equal(res.headers.get('location'),'/account?message=logout');
+  assert.equal(res.headers.getSetCookie().filter(c=>c.endsWith('Max-Age=0')).length,3);
+});
+
+test('a missing login transaction prompts a new login without attempting token exchange',async()=>{
+  const {flow,store}=setup();
+  let invoked=false;
+  const handler=createHandler({flow:{...flow,finish(){invoked=true;throw Error();}},store,accounts:{}});
+  const response=await handler(new Request(apex+'/account/callback?code=fixture'));
+  assert.equal(response.headers.get('location'),'/account?message=expired');
+  assert.equal(invoked,false);
+});
