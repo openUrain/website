@@ -1,13 +1,45 @@
 ---
 import { products, productPath } from '../data/products';
-const curves = Array.from({length: 34}, (_, i) => {
-  const u = i / 33;
-  return `M-60 ${180 + 348*u} C255 ${55 + 470*u}, 318 ${670 - 270*u}, 760 ${435 + 75*u} S1260 ${60 + 460*u}, 1510 ${172 + 162*u}`;
-});
 ---
 <section class="sky" aria-labelledby="name">
-  <svg class="tide" viewBox="0 0 1440 520" preserveAspectRatio="none" fill="none" aria-hidden="true">
-    {curves.map(d => <path {d} stroke="currentColor" stroke-width="1" />)}
+  <svg class="ribbons" viewBox="0 0 1440 520" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="silk">
+        <stop stop-color="#9982ff" />
+        <stop offset=".17" stop-color="#2668ff" />
+        <stop offset=".36" stop-color="#61cfff" />
+        <stop offset=".55" stop-color="#487fff" />
+        <stop offset=".75" stop-color="#9f60ff" />
+        <stop offset=".88" stop-color="#7048fa" />
+        <stop offset="1" stop-color="#65c0ff" />
+      </linearGradient>
+      <linearGradient id="sheen" x1="0" y1="1" x2="1" y2="0">
+        <stop stop-color="#219eff" />
+        <stop offset=".25" stop-color="#4b72ff" />
+        <stop offset=".52" stop-color="#a072ff" />
+        <stop offset=".72" stop-color="#6b5bff" />
+        <stop offset="1" stop-color="#329fff" />
+      </linearGradient>
+      <linearGradient id="light" x1="0" y1="0" x2="0" y2="1">
+        <stop stop-color="#fff" stop-opacity=".06" />
+        <stop offset=".58" stop-color="#fff" stop-opacity=".72" />
+        <stop offset="1" stop-color="#fff" stop-opacity="0" />
+      </linearGradient>
+      <path id="ribbon" d="M-180 230C162 186 350 550 744 479S1308 169 1620 195V421C1245 237 1106 525 715 485S142 410-180 307Z" />
+    </defs>
+    <g class="veil" fill="url(#sheen)">
+      <path opacity=".13" d="M-180 128C140 103 286 529 698 484S1226 72 1620 123V357C1186 338 1171 542 700 488S166 249-180 320Z" />
+      <path opacity=".22" d="M-180 345C170 109 366 588 777 477S1249 264 1620 42V233C1221 482 1045 380 710 477S15 260-180 459Z" />
+    </g>
+    <g class="sweep">
+      <use href="#ribbon" fill="url(#silk)" />
+      <use href="#ribbon" fill="url(#light)" />
+      <path fill="url(#silk)" opacity=".66" d="M-180 245C162 201 350 565 744 482S1308 184 1620 205V227C1300 124 1144 447 744 482S162 239-180 254Z" />
+    </g>
+    <g class="fold">
+      <path fill="url(#sheen)" opacity=".52" d="M-180 539C107 175 366 503 723 484S1272 500 1620 128V298C1232 630 1047 428 721 485S119 227-180 610Z" />
+      <path fill="none" stroke="white" stroke-width="2" opacity=".8" d="M-180 529C107 165 366 493 723 474S1272 490 1620 118" />
+    </g>
   </svg>
   <h1 id="name" aria-label="openUrain">
     <span>open</span><span class="letter" aria-hidden="true"><span>U</span>
@@ -16,6 +48,12 @@ const curves = Array.from({length: 34}, (_, i) => {
     </span><span>rain</span>
   </h1>
   <p>Messaging and market research tools <br />you can run on your own hardware.</p>
+  <button class="motion" type="button" aria-label="Pause animation" hidden>
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+      <path d="M4 3h3.5v12H4zm6.5 0H14v12h-3.5z" />
+      <path d="M5 2.5 15 9 5 15.5Z" />
+    </svg>
+  </button>
 </section>
 <section id="products" aria-label="Our products">
   {products.map(({id, name, icon, summary, artwork}) => (
@@ -38,10 +76,25 @@ const curves = Array.from({length: 34}, (_, i) => {
 
 <script>
   const sky = document.querySelector<HTMLElement>('.sky')!;
-  const motion = matchMedia('(prefers-reduced-motion: no-preference) and (pointer: fine)');
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)');
   const letter = sky.querySelector<HTMLElement>('.letter')!;
+  const button = sky.querySelector<HTMLButtonElement>('.motion')!;
+  button.hidden = false;
+  sky.setAttribute('data-motion', '');
+  button.addEventListener('click', () => {
+    const paused = sky.toggleAttribute('data-paused');
+    button.setAttribute('aria-label', paused ? 'Play animation' : 'Pause animation');
+    letter.style.transform = '';
+  });
+  motion.addEventListener('change', () => { letter.style.transform = ''; });
+  const syncVisibility = () => sky.toggleAttribute('data-hidden', document.hidden);
+  document.addEventListener('visibilitychange', syncVisibility);
+  syncVisibility();
+  new IntersectionObserver(([entry]) => {
+    sky.toggleAttribute('data-offscreen', !entry.isIntersecting);
+  }).observe(sky);
   sky.addEventListener('pointermove', event => {
-    if (!motion.matches) return;
+    if (!motion.matches || event.pointerType !== 'mouse' || sky.hasAttribute('data-paused')) return;
     const box = sky.getBoundingClientRect();
     const x = (event.clientX - box.left) / box.width - .5;
     const y = (event.clientY - box.top) / box.height - .5;
@@ -56,19 +109,45 @@ const curves = Array.from({length: 34}, (_, i) => {
     isolation: isolate;
     overflow: hidden;
     text-align: center;
-    color: #fff;
-    background: radial-gradient(ellipse 85% 120% at 50% 121%, #71caff 0%, #1163ee 54%, #142ed6 100%);
+    color: #101f46;
+    background: linear-gradient(#fff 8%, #f6faff 54%, #ecf6ff);
     padding: clamp(3rem, 5vw, 6rem) 0 clamp(4rem, 7.8vw, 9rem);
   }
-  .tide { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; color: #adf2ff; opacity: .34; }
+  .ribbons {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .motion {
+    position: absolute;
+    right: clamp(.75rem, 2vw, 2rem);
+    bottom: 1rem;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid #4963bf30;
+    background: #ffffffdf;
+    color: #3653a5;
+    cursor: pointer;
+  }
+  .motion svg { display: block; margin: auto; }
+  [data-paused] .motion path:first-child, .sky:not([data-paused]) .motion path:last-child { display: none; }
+  .motion:hover { color: #132986; background: white; }
+  .motion:focus-visible { border-radius: 50%; }
+  @media (prefers-reduced-motion: reduce) {
+    .motion { display: none; }
+  }
   h1 {
     display: flex;
     justify-content: center;
     align-items: center;
     line-height: 1;
-    font-size: min(17.8vw, 19rem);
+    font-size: min(17.5vw, 19rem);
     font-weight: 730;
-    letter-spacing: -.066em;
+    letter-spacing: -.057em;
     padding-right: .08em;
   }
   .letter {
@@ -77,15 +156,15 @@ const curves = Array.from({length: 34}, (_, i) => {
     width: .93em;
     flex: none;
     margin: .04em -.016em 0 .058em;
-    filter: brightness(1.32) drop-shadow(0 .035em .055em #07147b73);
+    filter: drop-shadow(0 .04em .055em #183d9a26);
   }
   .letter > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .letter img { width: 100%; grid-area: 1 / 1; }
-  .sky p { color: white; font-size: clamp(1.04rem, 1.52vw, 1.55rem); font-weight: 480; line-height: 1.4; margin: 2.35vw auto 0; letter-spacing: -.02em; }
+  .sky p { color: #304361; font-size: clamp(1.04rem, 1.52vw, 1.55rem); font-weight: 480; line-height: 1.4; margin: 2.35vw auto 0; letter-spacing: -.02em; }
   #products { display: grid; grid-template-columns: 1fr 1fr; }
   article { overflow: hidden; padding: clamp(2rem, 4vw, 5rem) 4.5vw 0; }
-  article.zibblu { background: #e3f4ff; }
-  article.stratide { background: #e2f6bf; }
+  article.zibblu { background: #f0f9ff; }
+  article.stratide { background: #f2f3ff; }
   .heading { display: flex; align-items: center; flex-wrap: wrap; gap: .85rem 1.25rem; justify-content: space-between; }
   h2 { font-size: clamp(2.2rem, 4vw, 5rem); font-weight: 660; letter-spacing: -.055em; }
   h2 a { display: flex; align-items: center; gap: .28em; color: inherit; font-weight: inherit; }
@@ -97,7 +176,24 @@ const curves = Array.from({length: 34}, (_, i) => {
   .screen img { width: 100%; border-radius: inherit; }
   .screen picture { display: block; aspect-ratio: 1.86; overflow: hidden; border-radius: inherit; }
   @media (prefers-reduced-motion: no-preference) {
-    .letter { transition: transform .26s ease-out; }
+    [data-motion] .veil { animation: float-back 15s ease-in-out -5s infinite alternate; }
+    [data-motion] .sweep { animation: float-front 10s ease-in-out -4s infinite alternate; }
+    [data-motion] .fold { animation: drift 8s ease-in-out -12s infinite alternate; }
+    .ribbons g { transform-origin: 50% 90%; }
+    .sky:is([data-paused], [data-offscreen], [data-hidden]) :is(g, img) { animation-play-state: paused; }
+    @keyframes float-back {
+      from { transform: translate(-4%, 2%) skewY(-2deg); }
+      to { transform: translate(5%, -1%) skewY(1deg) scaleY(.84); }
+    }
+    @keyframes float-front {
+      from { transform: translate(-4%, 1%) scaleY(.84); }
+      to { transform: translate(5%, -.5%) scaleY(1.04) skewY(1deg); }
+    }
+    @keyframes drift {
+      from { transform: translate(5%, -2.5%) skewY(-1deg); }
+      to { transform: translate(-5%, 1%) skewY(2deg) scaleY(.73); }
+    }
+    .sky:not([data-paused]) .letter { transition: transform .26s ease-out; }
     .letter img:last-child { animation: settle-cap .85s ease-out; }
     @keyframes settle-cap { from { transform: translate(10%, -22%) rotate(12deg); } }
     .screen { transition: transform .32s cubic-bezier(.2,.8,.35,1); }
@@ -110,7 +206,9 @@ const curves = Array.from({length: 34}, (_, i) => {
   }
   @media (max-width: 52rem) {
     #products { grid-template-columns: 100%; }
-    .sky { padding-block: 4rem 5rem; }
+    .sky { padding-block: 4rem 6rem; }
+    .ribbons { height: 61%; width: 112%; inset: auto auto 0 -6%; }
+    .motion { bottom: .75rem; }
     .sky p { max-width: min(84vw, 32ch); margin-top: 1.5rem; text-wrap: balance; }
     .sky br { display: none; }
     article { padding: 2rem 6vw 0; }
