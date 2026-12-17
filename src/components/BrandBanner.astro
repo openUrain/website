@@ -56,17 +56,18 @@ import { products, productPath } from '../data/products';
   </button>
 </section>
 <section id="products" aria-label="Our products">
-  {products.map(({id, name, icon, summary, artwork}) => (
+  {products.map(({id, name, icon, summary, artwork, ...details}) => (
     <article class={id}>
       <div class="heading">
         <h2><a href={productPath(id)}><img src={icon} alt="" width="66" height="66" />{name}</a></h2>
         <a class="action" href={productPath(id) + (id === 'zibblu' ? '#download' : '#research')}>
-          {id === 'zibblu' ? 'Download Zibblu' : 'Explore research'}
+          {'release' in details ? `Download ${details.release.version}` : 'Explore research'}
         </a>
       </div>
       <p>{summary}</p>
       <a class="screen" href={productPath(id)} aria-label={`Explore ${name}`}>
         <picture>
+          {id === 'zibblu' && <source media="(max-width: 32rem)" srcset={artwork.compact.src} width={artwork.compact.width} height={artwork.compact.height} />}
           <img src={artwork.src} alt={artwork.alt} width={artwork.width} height={artwork.height} />
         </picture>
       </a>
@@ -216,6 +217,9 @@ import { products, productPath } from '../data/products';
     article p { margin: 1rem 0 1.65rem; }
     .heading { gap: .7rem; }
     .screen picture { aspect-ratio: 1.5; }
+  }
+  @media (max-width: 32rem) {
+    .zibblu .screen picture { aspect-ratio: 960 / 1524; }
   }
   @media (max-width: 23rem) {
     article { padding-inline: 4.5vw; }
