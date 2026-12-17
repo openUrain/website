@@ -75,3 +75,18 @@ test('Unavailable profile actions and avatar removal are not advertised',()=>{
   assert.doesNotMatch(body,/更换头像|移除头像|编辑昵称/);
   assert.doesNotMatch(body,/type="password"/);
 });
+
+test('Device management has one entry inside account security and keeps its parent selected',()=>{
+  const args={session:{csrf:'fixture'},sessions:[]};
+  const security=signedIn({...args,path:'/account/security'});
+  const devices=signedIn({...args,path:'/account/sessions'});
+  assert.match(security,/<h1>账号安全<\/h1>/);
+  assert.match(devices,/<h1>登录设备<\/h1>/);
+  assert.equal(security.match(/href="\/account\/sessions"/g)?.length,1);
+  for(const [html,current] of [[security,'page'],[devices,'location']]){
+    const nav=html.match(/<nav[^>]*>(.*?)<\/nav>/s)[1];
+    assert.doesNotMatch(nav,/登录设备|\/account\/sessions/);
+    assert.equal(nav.match(/aria-current=/g)?.length,1);
+    assert.ok(nav.includes(`aria-current="${current}" href="/account/security"`));
+  }
+});

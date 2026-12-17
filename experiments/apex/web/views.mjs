@@ -17,10 +17,9 @@ const icons = {
 };
 const icon = (id,size = 20) => '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[id]+'"/></svg>';
 const csrfField = token => '<input type="hidden" name="csrf" value="'+escape(token)+'">';
-const labels = {
+const navigation = {
   '/account':['user','个人资料'],
-  '/account/security':['shield','登录与安全'],
-  '/account/sessions':['devices','登录设备']
+  '/account/security':['shield','账号安全']
 };
 const notice = {
   saved:'昵称已更新。', uploaded:'头像已更新。', revoked:'其他浏览器已退出官网。',
@@ -125,12 +124,14 @@ function devicesPage({sessions,session,csrf}) {
 }
 export function signedIn(args) {
   const {path,session,preview,message} = args;
-  const title = labels[path][1];
+  const devices = path==='/account/sessions';
+  const section = devices?'/account/security':path;
+  const title = devices?'登录设备':navigation[path][1];
   const csrf = session.csrf;
   const body = ({'/account':profilePage,'/account/security':securityPage,'/account/sessions':devicesPage})[path];
   return shell(title,`<div class="wrap frame">
-    <aside><nav aria-label="账户设置">${Object.entries(labels).map(([url,[glyph,text]])=>
-      `<a ${url===path?'aria-current="page"':''} href="${url}">${icon(glyph)}${text}</a>`).join('')}</nav>
+    <aside><nav aria-label="账户设置">${Object.entries(navigation).map(([url,[glyph,text]])=>
+      `<a ${url===section?`aria-current="${devices?'location':'page'}"`:''} href="${url}">${icon(glyph)}${text}</a>`).join('')}</nav>
     <form class="leave" action="/account/logout" method="post">${csrfField(csrf)}<button>${icon('logout',19)}退出登录</button></form></aside>
     <main id="main">
       <h1>${title}</h1>
