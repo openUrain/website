@@ -12,8 +12,11 @@ pub=subprocess.check_output(['openssl','x509','-pubkey','-noout'],input=cert.enc
 der=subprocess.check_output(['openssl','pkey','-pubin','-outform','DER'],input=pub)
 pin=base64.b64encode(hashlib.sha256(der).digest()).decode()
 def check_layout(p):
+    p.wait_for_load_state('load')
+    p.evaluate("document.fonts.ready")
     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
-    assert p.evaluate("[...document.querySelectorAll('a,button')].filter(x=>x.getBoundingClientRect().height && x.getBoundingClientRect().height<43.9).length===0")
+    short=p.evaluate("[...document.querySelectorAll('a,button')].filter(x=>x.getBoundingClientRect().height && x.getBoundingClientRect().height<43.9).map(x=>[x.tagName,x.className,x.getBoundingClientRect().height])")
+    assert not short,short
 def snap(p,name):
     p.screenshot(path=str(out/(name+'.png')),animations='disabled',full_page=True)
 def new_context(browser,w):
@@ -46,15 +49,34 @@ def enter(c,w):
             receipts.append(path)
     page.on('response',navigation)
     page.goto(site)
-    page.get_by_role('link',name='Log in').click()
-    expect(page).to_have_url(site+'/account')
+    expect(page.get_by_role('link', name='Explore research')).to_be_visible()
+    expect(page.get_by_role('link', name='Download Zibblu')).to_be_visible()
+    # A direct visit keeps a keyboard-accessible native fallback.
+    page.goto(site+'/account')
+    expect(page.get_by_role('button',name='继续登录')).to_be_visible()
     check_layout(page)
     snap(page,'login-'+str(w))
-    page.get_by_role('button',name='继续登录').focus()
-    page.keyboard.press('Enter')
-    try: expect(page.get_by_role('heading',name='个人资料')).to_be_visible()
-    except Exception:
-        print(hops,page.locator('body').inner_text()[:250]);raise
+    if w==320:
+        page.get_by_role('button',name='继续登录').focus()
+        page.keyboard.press('Enter')
+    else:
+        page.get_by_role('link',name='返回官网').click()
+        page.get_by_role('link',name='Log in').click()
+    expect(page).to_have_url(site+'/')
+    assert page.evaluate("sessionStorage.getItem('openurain.loginClick')") is None
+    toggle=page.get_by_role('button',name='账户菜单')
+    toggle.click()
+    page.keyboard.press('Escape')
+    expect(toggle).to_have_attribute('aria-expanded','false')
+    toggle.click()
+    for selector in ['a .portrait-mark g', 'button .switch-mark path']:
+        part = page.locator('#account-actions ' + selector).first
+        expect(part).to_be_attached()
+        part.locator('xpath=ancestor::*[self::a or self::button][1]').hover()
+        assert part.evaluate('node=>getComputedStyle(node).transform')=='none'
+    snap(page,'menu-'+str(w))
+    page.get_by_role('link',name='个人主页').click()
+    expect(page.get_by_role('heading',name='个人资料')).to_be_visible()
     assert sum(h[0]=='/oauth/v2/authorize' for h in hops)==1
     assert len([x for x in c.cookies() if x['name']=='__Host-urain' and x['secure'] and x['httpOnly'] and x['sameSite']=='Lax' and x['domain']=='127.0.0.1'])==1
     assert page.evaluate('document.cookie')==''
@@ -76,14 +98,28 @@ with sync_playwright() as playwright:
         p.get_by_role('button',name='编辑').click()
         p.locator('#name').fill('林澈')
         p.get_by_role('button',name='保存',exact=True).click()
-        p.get_by_role('link',name='登录与安全').click()
+        nav=p.get_by_role('navigation',name='账户设置')
+        security=nav.get_by_role('link',name='账号安全',exact=True)
+        expect(nav.get_by_role('link')).to_have_count(2)
+        expect(nav.get_by_text('登录设备')).to_have_count(0)
+        security.click()
+        expect(p.get_by_role('heading',name='账号安全',exact=True)).to_be_visible()
+        expect(security).to_have_attribute('aria-current','page')
+        devices=p.get_by_role('link',name='登录设备')
+        expect(devices).to_have_count(1)
         check_layout(p)
         snap(p,'security-'+str(w))
-        p.locator('nav').get_by_text('登录设备').click()
+        devices.click()
+        expect(p.get_by_role('heading',name='登录设备',exact=True)).to_be_visible()
+        expect(security).to_have_attribute('aria-current','location')
+        expect(nav.get_by_text('登录设备')).to_have_count(0)
         check_layout(p)
         snap(p,'sessions-'+str(w))
+        security.click()
+        expect(devices).to_be_visible()
         p.get_by_role('link',name='返回官网').click()
-        p.get_by_role('link',name='Account',exact=True).click()
+        p.get_by_role('button',name='账户菜单').click()
+        p.get_by_role('link',name='个人主页').click()
         expect(p.get_by_role('heading',name='个人资料')).to_be_visible()
         assert sum(h[0]=='/oauth/v2/authorize' for h in hops)==1
         if w==320:
@@ -97,20 +133,31 @@ with sync_playwright() as playwright:
             assert p.locator('.portrait img.avatar').evaluate('el=>el.naturalWidth')==320
             other=new_context(b,720)
             other_page,_,_,other_issues=enter(other,720)
-            p.locator('nav').get_by_text('登录设备').click()
+            security.click()
+            devices.click()
             p.get_by_role('button',name='退出其他设备').click()
             p.get_by_role('button',name='确认退出').click()
             other_page.reload()
             expect(other_page.get_by_role('button',name='继续登录')).to_be_visible()
             assert not other_issues, other_issues
             other.close()
-        p.get_by_role('button',name='退出登录').click()
-        expect(p.get_by_role('button',name='继续登录')).to_be_visible()
+        if w==1440:
+            p.get_by_role('button',name='退出登录').click()
+            expect(p.get_by_role('button',name='继续登录')).to_be_visible()
+        else:
+            p.get_by_role('link',name='返回官网').click()
+            p.get_by_role('button',name='账户菜单').click()
+            if w==320:
+                expect(p.locator('.account-toggle img')).to_be_visible()
+            p.get_by_role('button',name='注销').click()
+            expect(p.get_by_role('link',name='Log in')).to_be_visible()
+            p.reload()
+            expect(p.get_by_role('link',name='Log in')).to_be_visible()
         assert not any(x['name']=='__Host-urain' for x in c.cookies())
         expected=['/account/login','/account/profile','/account/profile']
         if w==320:
             expected+=['/account/avatar','/account/revoke-others']
-        assert receipts==expected+['/account/logout']
+        assert receipts==expected+(['/account/logout'] if w==1440 else [])
         assert not issues, issues
         print(w, 'PASS: native constrained forms and no callback referrer',flush=True)
         c.close()

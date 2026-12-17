@@ -4,6 +4,7 @@ import { resolve, sep, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import sharp from 'sharp';
+import { websiteResponse } from '../../../platform/apex/account-route.mjs';
 import { createHandler } from '../account.mjs';
 import { websiteStore, opaque } from '../store.mjs';
 import { fakeIssuer, syntheticUser } from './identity.mjs';
@@ -45,10 +46,8 @@ function publicFiles(path) {
   if(['/account/coast.svg','/account/ui.js','/account/ui.css'].includes(path)) return asset(resolve(here,'web',path.split('/').pop()));
   if(['/', '/products','/products/zibblu','/products/stratide'].includes(path)) {
     const html = readFileSync(resolve(dist,path==='/'?'index.html':path.slice(1)+'.html'),'utf8');
-    return answer(html.replace('href="https://account.openurain.com/account"','href="/account"')
-      .replace('</body>','<script src="/presence.js" defer></script></body>'),200,types['.html']);
+    return answer(html,200,types['.html']);
   }
-  if(path==='/presence.js') return asset(resolve(here,'web/presence.js'));
   if(!/^\/(?:brand|images|_astro|fonts)\/[A-Za-z0-9._/-]+$|^\/favicon\.(?:png|ico)$/.test(path)) return answer('',404);
   const file = resolve(dist,'.'+path);
   return file.startsWith(dist+sep)&&existsSync(file)&&types[extname(file)]?asset(file):answer('',404);
@@ -86,8 +85,9 @@ async function listen(hostname,handle) {
 }
 let provider,handle;
 const idp=await listen('localhost',r=>provider.handle(r));
-const site=await listen('127.0.0.1', r=>{
+const site=await listen('127.0.0.1', async r=>{
   const path=new URL(r.url).pathname;
+  if(path==='/account/callback') return websiteResponse(path,await handle(r));
   if(path==='/account'|| (path.startsWith('/account/')&&!['/account/coast.svg','/account/ui.css','/account/ui.js'].includes(path))) return handle(r);
   return publicFiles(path);
 });

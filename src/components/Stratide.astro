@@ -34,11 +34,11 @@ const records = [
       </h1>
       <div>
         <p>Test strategies with simulated funds on your own computer or server. No real money or broker connection.</p>
-        <a href="#deployment" tabindex="0">Personal setup <Arrow direction="down" /></a>
+        <a class="action" href="#deployment" tabindex="0">Personal setup <Arrow direction="down" /></a>
       </div>
     </div>
     <div class="screen">
-      <ProductArtwork {artwork} detail />
+      <ProductArtwork {artwork} />
     </div>
   </div>
 </section>
@@ -53,7 +53,6 @@ const records = [
   <figure>
     <img src="/images/showcase/stratide-research.png" width="1240" height="948" loading="lazy"
       alt="A draft research question about fees and cash balances in a historical replay" />
-    <figcaption>Strategy research · Sample draft</figcaption>
   </figure>
 </section>
 
@@ -74,16 +73,15 @@ const records = [
       <div class="examples">
         {records.map(({key, label, height, alt, note}) => (
           <figure class={key}>
-            <picture>
-              <source media="(max-width: 44rem)" srcset={`/images/showcase/stratide-${key}-compact.png`} width="864" height="1164" />
-              <img src={`/images/showcase/stratide-${key}.png`} width="2072" {height} loading="lazy" {alt} />
-            </picture>
+            <a class="enlarge" href={`/images/showcase/stratide-${key}.png`} target="_blank" rel="noopener"
+              aria-label={`Enlarge ${label.toLowerCase()} (opens in a new tab)`}>
+              <picture>
+                <source media="(max-width: 44rem)" srcset={`/images/showcase/stratide-${key}-compact.png`} width="864" height="1164" />
+                <img src={`/images/showcase/stratide-${key}.png`} width="2072" {height} loading="lazy" {alt} />
+              </picture>
+            </a>
             <figcaption>
               <span id={`note-${key}`}>{note}</span>
-              <a class="enlarge" href={`/images/showcase/stratide-${key}.png`} target="_blank" rel="noopener"
-                aria-label={`Full table of ${label.toLowerCase()} (opens in a new tab)`} tabindex="0">
-                Full table <Arrow direction="diagonal" />
-              </a>
             </figcaption>
           </figure>
         ))}
@@ -100,7 +98,6 @@ const records = [
   <figure>
     <img src="/images/showcase/stratide-gap.png" width="1190" height="544" loading="lazy"
       alt="The asset chart stops on October 30 because the November 2 valuation is missing" />
-    <figcaption>Missing valuation · Separate simulation</figcaption>
   </figure>
 </section>
 

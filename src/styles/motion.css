@@ -7,10 +7,6 @@
   a:hover .arrow--diagonal { transform: translate(2px, -2px); }
 
   @media (min-width: 58rem) and (hover: hover) and (pointer: fine) {
-    .showcase [data-selected] picture { animation: reveal .35s cubic-bezier(.22, 1, .36, 1); }
-    @keyframes reveal {
-      from { opacity: .55; transform: translateY(6px); }
-    }
     .illustration > * { transition: transform .4s cubic-bezier(.2,.75,.3,1); }
     .catalog .zibblu:is(:hover, :focus-visible) .illustration > div { transform: translate(3%, -3%) rotate(-2deg); }
     .catalog .stratide:is(:hover, :focus-visible) .illustration > svg { transform: translateY(-6px); }

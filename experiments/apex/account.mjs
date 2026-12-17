@@ -52,8 +52,10 @@ export function createHandler({flow,store,accounts,preview = false}) {
     const path = url.pathname;
     const sessionCookie = readCookie(request,sessionName);
     if(path===callback && request.method==='GET') {
+      const pending=readCookie(request,transaction);
+      if(!pending) return redirect('/account?message=expired',[clear(transaction)]);
       try {
-        const result = await flow.finish(url,readCookie(request,transaction),device(request),sessionCookie);
+        const result = await flow.finish(url,pending,device(request),sessionCookie);
         if(!flow.atomicRotation) await store.logout(sessionCookie);
         return redirect('/account',[clear(transaction),clear(loginCsrf),cookie(sessionName,result.cookie,result.ttl)]);
       } catch {
@@ -64,6 +66,13 @@ export function createHandler({flow,store,accounts,preview = false}) {
     // No bearer or identity details are exposed to other same-site pages.
     const active = session && path!=='/account/logout' && await accounts.active(session);
     if(request.method==='GET') {
+      if(path==='/account/logout') {
+        // A menu click needs no profile or upstream call. A GET never signs anyone out.
+        if(request.headers.get('sec-fetch-site')!=='same-origin') return fail(403);
+        const csrf=session?.csrf || readCookie(request,loginCsrf) || opaque();
+        const cookies=session?[]:[cookie(loginCsrf,csrf,600)];
+        return answer(200,JSON.stringify({csrf}),cookies,{'content-type':'application/json'});
+      }
       if(path==='/account/presence') return answer(200,JSON.stringify({signedIn:Boolean(active)}),[],{'content-type':'application/json'});
       if(path==='/account/') return redirect('/account');
       if(path==='/account/avatar') {
@@ -92,8 +101,9 @@ export function createHandler({flow,store,accounts,preview = false}) {
       (up?'multipart/form-data':'application/x-www-form-urlencoded')) return fail(415);
     let form;
     try { form=await request.formData(); } catch {return fail(400);}
-    const csrf = path==='/account/login'?readCookie(request,loginCsrf)
-      :(path==='/account/logout'?session:active) && session.csrf;
+    const entryRequest=path==='/account/login' || (path==='/account/logout' && !session);
+    const csrf=entryRequest?readCookie(request,loginCsrf)
+      :(path==='/account/logout'||active) && session?.csrf;
     if(!csrf || form.getAll('csrf').length!==1 || form.get('csrf')!==csrf) return fail(403);
     if(path==='/account/login') {
       if(active) return redirect('/account');
@@ -102,8 +112,10 @@ export function createHandler({flow,store,accounts,preview = false}) {
     }
     // Local logout remains possible during an issuer/gateway outage.
     if(path==='/account/logout') {
-      await store.logout(sessionCookie);
-      accounts.forget?.(session);
+      if(session) {
+        await store.logout(sessionCookie);
+        accounts.forget?.(session);
+      }
       return redirect('/account?message=logout',[clear(sessionName),clear(transaction),clear(loginCsrf)]);
     }
     if(!active) return fail(401);

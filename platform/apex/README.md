@@ -1,6 +1,12 @@
-# 主站账号中心上线候选
+# openUrain 主域账户
 
-这里只提供源码和验收。默认 `npm run build` 仍发布当前纯静态官网和原账号链接；独立 Zibblu 站点不变。
+现行入口为 [账户中心](https://openurain.com/account)。发布、验收与回退请看 [正式路由](ROUTES.md)。
+默认构建只将静态官网交给 Pages。账户中心与身份服务各使用一个独立的 Worker。
+
+## 历史候选与回退参考
+
+下文仅记录早期 Pages Functions 和 Service Binding 方案，便于查阅历史实现。不要依据此节配置现网。
+
 仅 `npm run build:account-candidate` 生成待批准的 Pages 产物。它保留品牌、产品与 404 静态资源，
 只将导航的账号入口改为 `/account`，并用布尔登录状态调整入口文字。未登录访问不影响产品内容。
 

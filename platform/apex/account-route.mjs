@@ -21,9 +21,27 @@ export default {async fetch(request,env){
     request=new Request(url,{headers:request.headers});
   }
   const response=await settings.fetch(request,env);
+  if (path==='/account/logout' && request.method==='POST' && env.APEX_ACCOUNT_ISSUER_MODE==='apex' &&
+      response.status===303 && response.headers.get('location')==='/account?message=logout') {
+    // Only a completed CSRF-checked local logout may clear browser credentials.
+    // A global sign-out is a separately authenticated action.
+    for(const name of ['__Host-ou_login_sid','__Host-ou_csrf']){
+      response.headers.append('set-cookie',name+'=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0');
+    }
+  }
+  return websiteResponse(path,response);
+}};
+
+export function websiteResponse(path,response){
   const location=response.headers.get('location');
+  if(path==='/account/callback'&&response.status===303&&location==='/account'){
+    const cookies=response.headers.getSetCookie?.()??response.headers.getAll?.('set-cookie')??[];
+    if(cookies.some(value=>/^__Host-urain=[a-f0-9]{64}; .*Max-Age=[1-9]/.test(value))){
+      response.headers.set('location','/');
+    }
+  }
   if(response.status===303&&location?.startsWith('/account?message=')){
     response.headers.set('location',location.replace('/account?','/account/?'));
   }
   return response;
-}};
+}

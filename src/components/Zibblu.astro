@@ -12,12 +12,15 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
   <div class="container">
     <h1 id="hero-title">
       <span class="product-name"><img src={icon} width="48" height="48" alt="" />{name}</span>
-      {headline[0]} <span>{headline[1]}</span>
+      <span class="bubble received">{headline[0]}</span>
+      <span class="bubble sent">{headline[1]}</span>
     </h1>
-    <p>Send messages and files online. Read saved chats on the same device without a connection.</p>
-    <a class="action" href="#download" tabindex="0">Download {name} <Arrow direction="down" /></a>
+    <div class="lead">
+      <p>Share files with friends and keep reading saved chats when your signal drops.</p>
+      <a class="action" href="#download">Download {name}</a>
+    </div>
     <div class="conversation">
-      <ProductArtwork {artwork} detail />
+      <ProductArtwork {artwork} />
     </div>
   </div>
 </section>
@@ -30,11 +33,6 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
   <div>
     <h2 id="files-title">The download can wait.</h2>
     <p>Share files and folders. If the connection drops, resume the download later. Zibblu checks each file when it arrives.</p>
-    <figure>
-      <img src="/images/showcase/zibblu-transfer.png" width="1120" height="128" loading="lazy"
-        alt="A paused book fair poster download with the Resume button in Zibblu" />
-      <figcaption>Shared files · Sample download</figcaption>
-    </figure>
   </div>
   <div class="plane"><Flight /></div>
 </section>
@@ -42,88 +40,132 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
 <div class="boundaries">
   <section id="private" tabindex="-1" aria-labelledby="private-title">
     <div>
-      <h2 id="private-title">A chat that stays <br />on your network.</h2>
+      <h2 id="private-title"><a href={security}>Private chats on your network <Arrow direction="diagonal" /></a></h2>
       <p>Both of you opt in on the same local network. Encrypted texts go straight between devices. If the link drops, the chat stops.</p>
       <p>Private messages stay out of history, search and cloud AI.</p>
-      <a href={security} tabindex="0">How privacy works <Arrow direction="diagonal" /></a>
     </div>
     <figure>
-      <img src="/images/showcase/zibblu-invite.png" width="852" height="640" loading="lazy"
-        alt="A private chat invitation from Maya with Decline and Accept options" />
-      <figcaption>Local network · Sample invitation</figcaption>
+      <img src="/images/showcase/zibblu-private.png" width="1880" height="1488" loading="lazy"
+        alt="Zibblu private chat with a local network connection indicator and sample messages" />
     </figure>
   </section>
-  <section id="ai" tabindex="-1" aria-labelledby="ai-title">
+  <section id="editor" tabindex="-1" aria-labelledby="editor-title">
     <div>
-      <h2 id="ai-title">What can your <br />AI assistant read?</h2>
-      <p>On Windows, asking AI in a regular chat lets it search that chat. Each request to search another chat needs your approval.</p>
-      <p>In Zibblu Assistant, you choose which chats to attach. Your provider may receive relevant messages and files. Fees may apply.</p>
+      <h2 id="editor-title">A first look at video editing</h2>
+      <p>Trim a video before you send it. Find where someone starts speaking on the audio waveform, then keep just the part you want to share.</p>
     </div>
     <figure>
-      <img src="/images/showcase/zibblu-access.png" width="852" height="352" loading="lazy"
-        alt="The Windows assistant asking to read another conversation for one task" />
-      <figcaption>Windows · Sample permission request</figcaption>
+      <img src="/images/showcase/zibblu-editor.png" width="2160" height="1440" loading="lazy"
+        alt="Video editor showing a mountain scene above a timeline with video frames and an audio waveform" />
     </figure>
   </section>
 </div>
 
+<section class="container" id="ai" tabindex="-1" aria-labelledby="ai-title">
+  <h2 id="ai-title">What can your AI assistant read?</h2>
+  <div>
+    <p>On Windows, asking AI in a regular chat lets it search that chat. Searching another chat needs your approval.</p>
+    <p>In Zibblu Assistant, you choose which chats to attach. Your provider may receive relevant messages and files. Fees may apply.</p>
+  </div>
+</section>
+
 <section class="container" id="self-host" tabindex="-1" aria-labelledby="hosting-title">
-  <h2 id="hosting-title">Host Zibblu Online</h2>
+  <h2 id="hosting-title"><a href={hosting}>Host Zibblu Online <Arrow direction="diagonal" /></a></h2>
   <p>Your server can read regular chats because they aren’t end-to-end encrypted. New devices don’t receive the full history.</p>
-  <a href={hosting} tabindex="0">Self-hosting guide <Arrow direction="diagonal" /></a>
 </section>
 
 <section id="download" tabindex="-1" aria-labelledby="download-title">
   <div class="container release">
     <div>
       <h2 id="download-title">Download {name}</h2>
-      <a href={release.url} tabindex="0">{release.version} release notes <Arrow direction="diagonal" /></a>
+      <p>{release.version} uses the classic interface.</p>
+      <h3><a href={release.url}>{release.version} release notes <Arrow direction="diagonal" /></a></h3>
     </div>
     <div>
       <ul>
         {release.downloads.map(({platform, note, href}) => (
           <li>
-            <a href={href} aria-label={`Download ${name} for ${platform} ${note}`} tabindex="0">
-              <span>{platform}<small>{note}</small></span>
-              <Arrow direction="download" />
+            <span>{platform}<small>{note}</small></span>
+            <a class="action" href={href} aria-label={`Download ${name} for ${platform} ${note}`}>
+              Download <Arrow direction="download" />
             </a>
           </li>
         ))}
       </ul>
-      <p>Verify the <a href={release.checksum} tabindex="0">SHA-256 checksum</a> before installing.</p>
+      <p><a href={release.checksum}>SHA-256 checksums <Arrow direction="download" /></a></p>
     </div>
   </div>
 </section>
 
 <style>
   .detail {
-    text-align: center;
     isolation: isolate;
     overflow: clip;
-    padding-block: var(--space) 1rem;
-    background: linear-gradient(white, #fbf9ff 20%, #f1ebff 54%, #f8f6fe 81%, white);
+    padding: 2rem 0 0;
+    background: #e3f4ff;
   }
-  .product-name { justify-content: center; }
-  h1 span:last-child { color: var(--accent); }
-  .detail p { max-width: 43ch; margin: 1.5rem auto 1.75rem; font-size: clamp(1.05rem, 1.6vw, 1.28rem); text-wrap: balance; }
-  .conversation { margin: clamp(2.5rem, 5vw, 4rem) auto 0; position: relative; max-width: 61rem; }
-  /* Two intersecting contours echo the conversation bubbles in the app mark. */
-  .conversation::after, .conversation::before {
+  .detail .container { position: relative; }
+  .detail h1 { font-size: clamp(2.4rem, 3.94vw, 3.95rem); letter-spacing: -.045em; font-weight: 630; }
+  .product-name { justify-content: center; margin-bottom: 1rem; font-size: 1.5rem; }
+  .lead { text-align: center; position: relative; z-index: 1; margin-inline: auto; max-width: min(28vw, 21rem); }
+  .lead p { margin: 0 auto 1.15rem; color: #1d3555; text-wrap: balance; }
+  .lead .action { background: #0c1d35; border-radius: 2rem; padding-inline: 1.6rem; }
+  .lead .action:hover { background: var(--accent); }
+  .bubble {
+    display: block;
+    width: fit-content;
+    padding: .36em .55em .41em;
+    line-height: 1.05;
+    position: absolute;
+    z-index: 1;
+    box-shadow: 0 .18em .5em -.25em #064eaa4f;
+    white-space: nowrap;
+  }
+  .received {
+    color: #0e2442;
+    background: white;
+    border-radius: .75em .75em .75em .12em;
+    transform: rotate(-6deg);
+    left: 0;
+    top: .54em;
+  }
+  .sent {
+    background: #0669df;
+    color: white;
+    border-radius: .75em .75em .12em .75em;
+    transform: rotate(6deg);
+    right: 0;
+    top: 1.7em;
+  }
+  .conversation { width: 80%; margin: 2.5rem auto 0; position: relative; }
+  .conversation::before {
     content: '';
-    width: 94%;
-    height: 85%;
-    border-radius: 50% 50% 50% 9%;
     position: absolute;
     z-index: -1;
-    inset: 0 auto auto -43%;
-    box-shadow: inset 0 1px 1px white;
-    background: linear-gradient(140deg, #bba4fb6e, transparent 61%);
-    transform: rotate(-8deg);
+    inset: 18% -100% -1px;
+    background: #106ae5;
+    border-radius: 50% 50% 0 0;
   }
-  .conversation::after {
-    inset: 15% -42% auto auto;
-    transform: scaleX(-1) rotate(-8deg);
-    background: linear-gradient(155deg, #cba7e352, transparent 59%);
+  .conversation :global(img) { border-radius: 18px 18px 0 0; }
+  @media (max-width: 73rem) {
+    .detail h1 { font-size: 3.65vw; }
+    .lead { max-width: 28vw; }
+    .sent { top: 2.6em; }
+  }
+  @media (max-width: 52rem) {
+    .detail .container { display: flex; flex-direction: column; align-items: center; }
+    .detail h1 { display: grid; width: min(100%, 27rem); font-size: clamp(2rem, 8.75vw, 3rem); }
+    .product-name { font-size: 1.2rem; }
+    .bubble { position: static; }
+    .received { transform: rotate(-4deg); }
+    .sent { justify-self: end; transform: rotate(3deg); margin-top: .18em; }
+    .lead { margin-top: 1.4rem; max-width: 24rem; }
+    .conversation { margin-top: 2rem; width: 96%; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bubble { animation: appear .32s cubic-bezier(.2,.9,.4,1.3) backwards; }
+    .sent { animation-delay: .16s; }
+    @keyframes appear { from { scale: .9; translate: 0 .2em; opacity: .4; } }
   }
   .delivery, .release {
     display: grid;
@@ -133,15 +175,10 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
     padding-block: clamp(4rem, 7vw, 7rem);
   }
   .delivery p { max-width: 46ch; margin-block: 1.2rem 2.2rem; }
-  .delivery figure img {
-    border-radius: 13px;
-    box-shadow: 0 18px 50px -16px #4c2e8a36, 0 0 0 1px #6440b214;
-  }
-  .delivery figcaption { margin-top: 1.4rem; }
   .boundaries {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    background: #f7f5fd;
+    background: #f0f7ff;
   }
   .boundaries section {
     display: grid;
@@ -153,18 +190,21 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
   }
   .boundaries section > div, .boundaries figure { width: min(100%, 27rem); }
   .boundaries p { margin-top: 1.05rem; }
-  .boundaries a, .release > div:first-child a { display: inline-flex; align-items: center; gap: .45rem; padding-block: .65rem; margin-top: .75rem; }
+  h2 a { color: inherit; }
+  h2 a :global(svg) { width: .75em; height: .75em; vertical-align: baseline; color: var(--accent); }
+  .release h3 a, .release p a { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; }
+  .release h3 { margin-top: .75rem; font-size: 1.05rem; letter-spacing: -.01em; }
   .boundaries figure { align-self: center; }
-  .boundaries img { border-radius: 12px; box-shadow: 0 17px 38px -12px #4c2e8a29; }
-  .boundaries figcaption { margin-top: 1.25rem; }
-  #private { background: #1d192a; color: white; --accent: #d0baff; --body: #dbd8eb; }
-  #private img { box-shadow: 0 0 0 1px #ffffff1c, 0 15px 55px -16px #090515a6; }
-  #ai img { border-radius: 4px 14px 14px; }
-  #download { background: #f8f7fc; }
+  .boundaries img { border-radius: 12px; box-shadow: 0 17px 38px -12px #12457529; }
+  #private { background: #0d1c30; color: white; --accent: #9aceff; --body: #d4e6fa; }
+  #private img { box-shadow: 0 0 0 1px #ffffff1c, 0 15px 55px -16px #051220a6; }
+  #ai p + p { margin-top: 1rem; }
+  #ai { border-bottom: 1px solid var(--rule); }
+  #download { background: #f4f9ff; }
   .release { grid-template-columns: 42fr 52fr; padding-block: var(--space); align-items: start; }
   .release ul { list-style: none; padding: 0; }
-  .release li { border-bottom: 1px solid #e3dfeb; }
-  .release li a {
+  .release li {
+    border-bottom: 1px solid #d6e5f4;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -173,36 +213,33 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
     font-size: 1.18rem;
     color: var(--ink);
   }
-  .release li a:hover { color: var(--accent); }
-  .release :global(svg) { flex: none; color: var(--accent); }
-  .release li :global(svg) { width: 1.5rem; height: 1.5rem; }
-  .release li:first-child a { padding-top: 0; }
+  .release li a { min-height: 44px; font-size: .92rem; padding: .6rem .95rem; flex: none; }
+  .release :global(svg) { flex: none; }
+  .release li:first-child { padding-top: 0; }
   .release small { display: block; text-wrap: pretty; color: var(--body); font-size: .9rem; font-weight: 430; }
   .release p { margin-top: 1.25rem; font-size: .95rem; }
-  .release p a { text-decoration: underline; }
-  #self-host {
+  @media (max-width: 23rem) { .release li { flex-wrap: wrap; gap: .5rem; } }
+  :is(#ai, #self-host) {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem 2rem;
     padding-block: var(--space);
   }
-  #self-host h2 { font-size: clamp(1.6rem, 2.3vw, 2.1rem); }
-  #self-host p { font-size: 1.05rem; max-width: 50ch; }
+  :is(#ai, #self-host) h2 { font-size: clamp(1.6rem, 2.3vw, 2.1rem); }
+  :is(#ai, #self-host) p { font-size: 1.05rem; max-width: 50ch; }
   #self-host a { flex-shrink: 0; padding-block: .6rem; }
   @media (prefers-reduced-motion: no-preference) and (hover: hover) {
     .plane :global(img) { transition: transform .65s cubic-bezier(.24, .75, .19, 1); }
     .plane:hover :global(img) { transform: translate(4%, -4%) rotate(-3deg); }
   }
   @media (max-width: 61rem) {
-    #self-host { flex-direction: column; align-items: flex-start; }
-    #self-host p { max-width: 65ch; }
+    :is(#ai, #self-host) { flex-direction: column; align-items: flex-start; }
+    :is(#ai, #self-host) p { max-width: 65ch; }
   }
   @media (max-width: 44rem) {
     .conversation { max-width: 24rem; }
-    .detail p { margin-block: 1rem 1.4rem; }
     .delivery, .release { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding-block: 3.75rem; }
-    .delivery figure img { border-radius: 8px; }
     .plane { grid-row: 1; width: 60%; max-width: 16rem; justify-self: center; }
     .boundaries { grid-template-columns: minmax(0, 1fr); }
     .boundaries section { padding-inline: 1.25rem; }

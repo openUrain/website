@@ -12,7 +12,6 @@ interface ProductInfo {
     height: number;
     compact: { src: string; width: number; height: number };
     alt: string;
-    caption: string;
   };
 }
 
@@ -46,7 +45,6 @@ export const products: Product[] = [
       height: 1492,
       compact: { src: '/images/showcase/zibblu-compact.png', width: 960, height: 1524 },
       alt: 'Zibblu on Windows with a sample conversation about a book fair and a shared PDF',
-      caption: 'Windows · Sample chat',
     },
     security: `${repo}/blob/main/docs/SECURITY.md`,
     hosting: `${repo}/blob/main/docs/ONLINE_DEPLOYMENT.md`,
@@ -75,7 +73,6 @@ export const products: Product[] = [
       height: 900,
       compact: { src: '/images/showcase/stratide-compact.png', width: 960, height: 1612 },
       alt: 'Stratide dashboard showing a paper account balance and asset curve with synthetic data',
-      caption: 'Windows · Simulated data',
     },
   },
 ];

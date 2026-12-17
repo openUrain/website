@@ -1,44 +1,21 @@
 ---
-import Arrow from '../components/Arrow.astro';
 import BrandBanner from '../components/BrandBanner.astro';
-import ProductPreview from '../components/ProductPreview.astro';
-import { products } from '../data/products';
 import { site } from '../data/site';
 import SiteLayout from '../layouts/SiteLayout.astro';
 ---
 <SiteLayout title={`${site.name} — ${site.tagline}`}>
   <main id="main-content" tabindex="-1">
     <BrandBanner />
-    <section class="container showcase" id="products" tabindex="-1" aria-labelledby="products-title">
-      <h2 id="products-title">Our products</h2>
-      {products.map((product, index) => (
-        <ProductPreview {product} priority={index === 0} compact />
-      ))}
-    </section>
     <section class="about" id="about" tabindex="-1" aria-labelledby="about-title">
       <div class="container">
         <h2 id="about-title">About openUrain</h2>
         <div>
-          <p>We make software you can run on your own devices and servers.</p>
-          <a href={site.repositories} tabindex="0">Browse public projects <Arrow direction="diagonal" /></a>
+          <p>What should still work when you lose your connection?</p>
+          <p>That question guides our work at openUrain. We’re a group of developers building tools for people who want to keep their work and conversations on their own devices.</p>
+          <p>With Zibblu, you can still find a file in a saved chat on the train. With Stratide, you can replay a trading idea on your own PC and see what each order would have cost.</p>
+          <a class="action" href={site.repositories}>Browse our projects on GitHub</a>
         </div>
       </div>
     </section>
   </main>
 </SiteLayout>
-
-<script>
-  // Links work without scripting. On wide screens, keep the last preview in view.
-  const showcase = document.querySelector('.showcase')!;
-  const previews = showcase.querySelectorAll('.preview');
-  showcase.setAttribute('data-interactive', '');
-  for (const preview of previews) {
-    const select = () => {
-      if (preview.hasAttribute('data-selected')) return;
-      for (const item of previews) item.toggleAttribute('data-selected', item === preview);
-    };
-    preview.addEventListener('focus', select);
-    // Scrolling past a stationary pointer also fires pointerenter.
-    preview.addEventListener('pointermove', select);
-  }
-</script>

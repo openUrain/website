@@ -19,5 +19,30 @@ const inProducts = productsIsCurrent || currentPath?.startsWith(`${productsPath}
   >Products</a>
   <a href="/#about" tabindex="0">About</a>
   <a href={site.github} tabindex="0">GitHub <Arrow direction="diagonal" /></a>
-  <a href={site.account} class="nav-account" tabindex="0">Log in</a>
+  <div class="account-menu">
+    <a href={site.account} class="nav-account">Log in</a>
+    <button type="button" hidden class="account-toggle" aria-controls="account-actions" aria-expanded="false" aria-label="账户菜单" lang="zh-CN">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>
+      </svg>
+      <img width="38" height="38" hidden alt="" />
+    </button>
+    <div hidden id="account-actions" lang="zh-CN">
+      <a href={site.account}>
+        <svg class="portrait-mark" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <path d="M3 18.5V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5Z"/>
+          <g><circle cx="12" cy="9" r="2.65"/><path d="M7 17c1.1-4.5 8.9-4.5 10 0"/></g>
+        </svg>
+        个人主页
+      </a>
+      <button class="sign-out" type="button">
+        <svg class="switch-mark" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+          <path d="M7 5.5a8.5 8.5 0 1 0 10 0"/>
+          <path d="M12 2.5V12"/>
+        </svg>
+        注销
+      </button>
+      <p role="alert"></p>
+    </div>
+  </div>
 </nav>

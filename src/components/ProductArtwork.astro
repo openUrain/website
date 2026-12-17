@@ -1,32 +1,16 @@
 ---
-import Arrow from './Arrow.astro';
 import type { Product } from '../data/products';
-interface Props {
-  artwork: Product['artwork'];
-  priority?: boolean;
-  detail?: boolean;
-}
-const { artwork, priority, detail } = Astro.props;
-const { src, alt, width, height, caption, compact } = artwork;
+interface Props { artwork: Product['artwork'] }
+const { src, alt, width, height, compact } = Astro.props.artwork;
 ---
 <figure>
-  <picture>
-    {detail && (
+  <a href={src} target="_blank" rel="noopener" aria-label={`Enlarge ${alt} (opens in a new tab)`}>
+    <picture>
       <source media="(max-width: 44rem)" srcset={compact.src} width={compact.width} height={compact.height} />
-    )}
-    <img
-      {src} {alt} {width} {height}
-      loading={detail || priority ? 'eager' : 'lazy'}
-      fetchpriority={detail ? 'high' : 'auto'}
-      decoding="async"
-    />
-  </picture>
-  <figcaption>
-    <span>{caption}</span>
-    {detail && (
-      <a class="enlarge" href={src} target="_blank" rel="noopener" aria-label="Full size desktop screenshot (opens in a new tab)" tabindex="0">
-        Full size <Arrow direction="diagonal" />
-      </a>
-    )}
-  </figcaption>
+      <img {src} {alt} {width} {height} loading="eager" fetchpriority="high" decoding="async" />
+    </picture>
+  </a>
 </figure>
+<style>
+  a { display: block; cursor: zoom-in; }
+</style>
