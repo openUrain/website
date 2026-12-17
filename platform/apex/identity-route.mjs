@@ -1,4 +1,4 @@
-import {apexOrigin,responseFailure} from './bridge.mjs';
+import {apexOrigin,boundedBody,responseFailure} from './bridge.mjs';
 import {authorityPaths,forwardAuthority,isSignedAuthorityPath,isEnrollmentSignedGet,isEnrollmentPath} from './authority.mjs';
 import {authorityIngressContract,ingressKey} from './authority-ingress.mjs';
 import {originalVisitor} from './composition.mjs';
@@ -9,10 +9,46 @@ const pageRedirect=path=>new Response(null,{status:303,headers:{
   'content-security-policy':"default-src 'none'; frame-ancestors 'none'",'x-content-type-options':'nosniff',
 }});
 
+// ZITADEL also describes private UserInfo, introspection and other grants.
+// Never direct public clients to send credentials to a Pages fallback.
+const publicEndpoints={
+  issuer:'',authorization_endpoint:'/oauth/v2/authorize',token_endpoint:'/oauth/v2/token',
+  revocation_endpoint:'/oauth/v2/revoke',jwks_uri:'/oauth/v2/keys',
+};
+const publicMethods={
+  response_types_supported:['code'],response_modes_supported:['query'],
+  grant_types_supported:['authorization_code','refresh_token'],
+  token_endpoint_auth_methods_supported:['none'],revocation_endpoint_auth_methods_supported:['none'],
+  code_challenge_methods_supported:['S256'],subject_types_supported:['public'],
+  id_token_signing_alg_values_supported:['RS256'],
+};
+async function publicDiscovery(response){
+  if(response.status!==200)return response;
+  try {
+    if(!/^application\/json(?:;|$)/i.test(response.headers.get('content-type')||''))throw Error('metadata type');
+    const bytes=await boundedBody(response.body,64*1024);
+    const upstream=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+    const result={request_parameter_supported:false,request_uri_parameter_supported:false};
+    for(const [key,path] of Object.entries(publicEndpoints)){
+      if(upstream[key]!==apexOrigin+path)throw Error('metadata origin');
+      result[key]=upstream[key];
+    }
+    for(const [key,allowed] of Object.entries(publicMethods)){
+      if(!Array.isArray(upstream[key])||!allowed.every(value=>upstream[key].includes(value)))throw Error('metadata methods');
+      result[key]=allowed;
+    }
+    for(const key of ['scopes_supported','claims_supported','ui_locales_supported']){
+      if(Array.isArray(upstream[key]))result[key]=upstream[key];
+    }
+    return Response.json(result,{headers:response.headers});
+  }catch{return responseFailure(503);}
+}
+
 export default {async fetch(request,env){
   const url=new URL(request.url),path=url.pathname;
   if(url.origin!==apexOrigin || ![login,login+'/',...authorityPaths].includes(path))return responseFailure(404);
   if(env.APEX_AUTHORITY_ENABLED!=='1')return responseFailure(503);
+  if(path==='/.well-known/openid-configuration')return publicDiscovery(await forwardAuthority(request,env));
   if(path===login || path===login+'/'){
     if(request.method!=='GET')return responseFailure(405);
     const q=url.searchParams,ref=q.get('authRequest');

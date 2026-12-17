@@ -102,3 +102,46 @@ test('standalone recovery and verification preserve only the two fixed entry not
     assert.match(response.headers.get('cache-control'),/no-store/);
   }
 });
+
+test('public discovery only advertises deployed code, refresh and revocation capabilities',async()=>{
+  const path='/.well-known/openid-configuration';
+  const origin=apexOrigin;
+  const upstream={
+    issuer:origin,authorization_endpoint:origin+'/oauth/v2/authorize',token_endpoint:origin+'/oauth/v2/token',
+    revocation_endpoint:origin+'/oauth/v2/revoke',jwks_uri:origin+'/oauth/v2/keys',
+    userinfo_endpoint:origin+'/oidc/v1/userinfo',introspection_endpoint:origin+'/oauth/v2/introspect',
+    end_session_endpoint:origin+'/oidc/v1/end_session',device_authorization_endpoint:origin+'/oauth/v2/device_authorization',
+    introspection_endpoint_auth_methods_supported:['client_secret_basic'],request_parameter_supported:true,
+    response_types_supported:['code','id_token'],response_modes_supported:['query','fragment'],
+    grant_types_supported:['authorization_code','refresh_token','client_credentials','implicit'],
+    token_endpoint_auth_methods_supported:['none','client_secret_basic'],
+    revocation_endpoint_auth_methods_supported:['client_secret_post','none'],
+    code_challenge_methods_supported:['S256'],subject_types_supported:['public'],
+    id_token_signing_alg_values_supported:['RS256'],scopes_supported:['openid','offline_access'],
+  };
+  const run=reply=>route.fetch(req(path),{...env,APEX_AUTHORITY_ORIGIN:{fetch:()=>reply}});
+  const response=await run(Response.json(upstream));
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('cache-control'),/no-store/);
+  const result=await response.json();
+  for(const k of ['issuer','authorization_endpoint','token_endpoint','revocation_endpoint','jwks_uri','scopes_supported']){
+    assert.deepEqual(result[k],upstream[k]);
+  }
+  for(const k of ['userinfo_endpoint','introspection_endpoint','introspection_endpoint_auth_methods_supported',
+    'end_session_endpoint','device_authorization_endpoint'])assert.ok(!Object.hasOwn(result,k));
+  assert.deepEqual(result.grant_types_supported,['authorization_code','refresh_token']);
+  assert.deepEqual(result.token_endpoint_auth_methods_supported,['none']);
+  assert.deepEqual(result.revocation_endpoint_auth_methods_supported,['none']);
+  assert.deepEqual(result.response_types_supported,['code']);
+  assert.deepEqual(result.response_modes_supported,['query']);
+  assert.equal(result.request_parameter_supported,false);
+  for(const change of [{issuer:'https://account.openurain.com'},{jwks_uri:origin+'/other'},
+    {token_endpoint:'https://other.invalid/token'},{grant_types_supported:['authorization_code']},
+    {token_endpoint_auth_methods_supported:['client_secret_basic']},{code_challenge_methods_supported:[]}]){
+    assert.equal((await run(Response.json({...upstream,...change}))).status,503);
+  }
+  for(const reply of [new Response('not JSON'),Response.json({...upstream,junk:'x'.repeat(65536)})]){
+    assert.equal((await run(reply)).status,503);
+  }
+  assert.equal((await run(new Response('unavailable',{status:503}))).status,503);
+});

@@ -15,6 +15,7 @@ Pages 仅发布根目录的 `dist/`。以下 [Worker Routes](https://developers.
 
 - 裸路径 `/account` 用作无查询入口。通知使用 `/account/?message=…`，回调使用 `/account/callback`。禁止扩大为 `/account*`。
 - 授权路由末尾的星号用于携带查询参数。Worker 只接受路径完全等于 `/oauth/v2/authorize` 的授权请求。只开放 `authority.mjs` 列明的路径、方法、参数、客户端及回调。管理、内省和内部转发接口保持私有。
+- 公开 [Discovery](https://openid.net/specs/openid-connect-discovery-1_0.html) 仅发布已经核对的主域端点、授权码、S256、原生刷新及撤销方式。身份服务如改变签发者、密钥地址或必要能力，返回 503。用户资料和服务端内省保持私网访问。新客户端接入前同时核对 [元数据](https://www.rfc-editor.org/rfc/rfc8414.html)、客户端登记和实际路由。
 - 账户 Worker 先校验路径，再从 `ASSETS` 读取 `platform/apex/dist/account/`。业务请求经 `APEX_BFF_ORIGIN` 访问私网服务，`APEX_ACCOUNT_ISSUER_MODE` 为 `apex`。身份 Worker 经 `APEX_AUTHORITY_ORIGIN` 和 `APEX_OIDC_MACHINE_ORIGIN` 分离浏览器与令牌请求。VPC Service 使用双向 TLS、完整证书和主机名校验。禁止公网回退。
 - 两个 Worker 都关闭 workers.dev、预览 URL、调用日志和追踪。示例配置默认关闭，实际绑定和密钥由部署环境管理。部署前对照当前生效版本核对绑定并执行 `wrangler deploy --dry-run`。不要直接将历史候选配置发布到现网。
 
