@@ -17,7 +17,7 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
     </h1>
     <div class="lead">
       <p>Share files with friends and keep reading saved chats when your signal drops.</p>
-      <a class="action" href="#download">Download {name}</a>
+      <a class="action" href="#download">Download {release.version}</a>
     </div>
     <div class="conversation">
       <ProductArtwork {artwork} />
@@ -51,7 +51,7 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
   </section>
   <section id="editor" tabindex="-1" aria-labelledby="editor-title">
     <div>
-      <h2 id="editor-title">A first look at video editing</h2>
+      <h2 id="editor-title">Edit video on Windows</h2>
       <p>Trim a video before you send it. Find where someone starts speaking on the audio waveform, then keep just the part you want to share.</p>
     </div>
     <figure>
@@ -62,11 +62,14 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
 </div>
 
 <section class="container" id="ai" tabindex="-1" aria-labelledby="ai-title">
-  <h2 id="ai-title">What can your AI assistant read?</h2>
   <div>
+    <h2 id="ai-title">What can your AI assistant read?</h2>
     <p>On Windows, asking AI in a regular chat lets it search that chat. Searching another chat needs your approval.</p>
     <p>In Zibblu Assistant, you choose which chats to attach. Your provider may receive relevant messages and files. Fees may apply.</p>
+    <p>On supported models, the magnifying glass searches the web using only your next question. Use the gauge to adjust reasoning effort.</p>
   </div>
+  <img src="/images/showcase/zibblu-assistant.png" width="960" height="960" loading="lazy"
+    alt="Zibblu Assistant with sample sources and the reasoning slider set to Medium" />
 </section>
 
 <section class="container" id="self-host" tabindex="-1" aria-labelledby="hosting-title">
@@ -78,7 +81,6 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
   <div class="container release">
     <div>
       <h2 id="download-title">Download {name}</h2>
-      <p>{release.version} uses the classic interface.</p>
       <h3><a href={release.url}>{release.version} release notes <Arrow direction="diagonal" /></a></h3>
     </div>
     <div>
@@ -198,7 +200,8 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
   .boundaries img { border-radius: 12px; box-shadow: 0 17px 38px -12px #12457529; }
   #private { background: #0d1c30; color: white; --accent: #9aceff; --body: #d4e6fa; }
   #private img { box-shadow: 0 0 0 1px #ffffff1c, 0 15px 55px -16px #051220a6; }
-  #ai p + p { margin-top: 1rem; }
+  #ai img { width: min(100%, 26rem); height: auto; border-radius: 12px; box-shadow: 0 17px 38px -12px #12457529; }
+  #ai p { margin-top: 1rem; }
   #ai { border-bottom: 1px solid var(--rule); }
   #download { background: #f4f9ff; }
   .release { grid-template-columns: 42fr 52fr; padding-block: var(--space); align-items: start; }
