@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 import {setImmediate} from 'node:timers/promises';
 
 test('returning to a website tab reflects login and logout without stale responses winning',async()=>{
-  const document=new EventTarget(),window=new EventTarget(),link={textContent:'Log in'};
+  const document=new EventTarget(),window=new EventTarget(),link=Object.assign(new EventTarget(),{textContent:'Log in'});
   const menu=new EventTarget(),toggle=new EventTarget(),avatar=new EventTarget();
   toggle.setAttribute=()=>{};
   avatar.removeAttribute=()=>{};

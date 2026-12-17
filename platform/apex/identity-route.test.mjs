@@ -47,7 +47,8 @@ test('only the configured handoff is localized and no unbound credentials or adm
   const u=new URL(apexOrigin+'/oauth/v2/authorize');
   u.search=new URLSearchParams({client_id:'300',redirect_uri:apexOrigin+'/account/callback',
     state:'d',nonce:'n',code_challenge:'a'.repeat(43),code_challenge_method:'S256',scope:'openid',response_type:'code'});
-  for(const [location,expected] of [['https://account.openurain.com'+login+'login?authRequest=valid',302],
+  for(const [location,expected] of [[apexOrigin+login+'login?authRequest=valid',302],
+    ['https://account.openurain.com'+login+'login?authRequest=valid',503],
     ['https://other.invalid'+login+'login?authRequest=valid',503],['https://account.openurain.com'+login+'login?authRequest=abc&next=abc',503]]){
     const r=await route.fetch(new Request(u),{...env,APEX_AUTHORITY_ORIGIN:{fetch:()=>Response.redirect(location)}});
     assert.equal(r.status,expected);
@@ -68,4 +69,36 @@ test('direct settings require the new issuer, never fall back to the old bridge'
   bindings.APEX_ACCOUNT_BRIDGE=bindings.APEX_BFF_ORIGIN;
   assert.equal((await account.fetch(req('/account'),bindings)).status,503);
   assert.equal(calls,1);
+});
+
+test('profile logout clears device credentials only after the settings service validates CSRF',async()=>{
+  const run=async ok=>{
+    const env={APEX_ACCOUNT_ROUTE_ENABLED:'1',APEX_ACCOUNT_ISSUER_MODE:'apex',APEX_BFF_ORIGIN:{
+      fetch:async()=>ok?new Response(null,{status:303,headers:{location:'/account?message=logout'}}):new Response(null,{status:403})
+    }};
+    return account.fetch(req('/account/logout',{method:'POST',body:'csrf=example'}),env);
+  };
+  const good=await run(true);
+  assert.equal(good.status,303);
+  for(const name of ['__Host-ou_login_sid','__Host-ou_csrf']){
+    assert.ok(good.headers.getSetCookie().includes(name+'=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0'));
+  }
+  const denied=await run(false);
+  assert.equal(denied.status,403);
+  assert.equal(denied.headers.has('set-cookie'),false);
+});
+
+test('standalone recovery and verification preserve only the two fixed entry notices',async()=>{
+  for (const [query,expected] of [
+    ['notice=verified','/account/?message=verified'],
+    ['notice=password_reset','/account/?message=password_reset'],
+    ['notice=unknown','/account'],
+    ['notice=verified&notice=password_reset','/account'],
+    ['notice=verified&next=https://example.invalid','/account'],
+  ]){
+    const response=await route.fetch(req(login+'login?'+query),env);
+    assert.equal(response.status,303);
+    assert.equal(response.headers.get('location'),expected);
+    assert.match(response.headers.get('cache-control'),/no-store/);
+  }
 });

@@ -52,7 +52,7 @@ export async function boundedBody(stream,limit) {
   } finally { await reader.cancel().catch(()=>{}); }
   return bytes.slice(0,size);
 }
-const profileMessages=new Set(['saved','uploaded','logout','expired','failed','invalid','image']);
+const profileMessages=new Set(['saved','uploaded','logout','verified','password_reset','expired','failed','invalid','image']);
 function messageFor(path,message) {
   return (path==='/account' && profileMessages.has(message)) || (path==='/account/sessions' && message==='revoked');
 }

@@ -1,3 +1,15 @@
+// Consume the one-time click before navigating. Direct visits and errors show the entry page.
+try {
+  const clicked = Number(sessionStorage.getItem('openurain.loginClick'));
+  sessionStorage.removeItem('openurain.loginClick');
+  const age = Date.now() - clicked;
+  const form = document.querySelector('form[method="post"][action="/account/login"]');
+  if (form && !document.querySelector('.notice') && location.pathname === '/account' &&
+      !location.search && !location.hash && age >= 0 && age < 15000) {
+    form.requestSubmit();
+  }
+} catch { /* The visible form still works without storage or requestSubmit. */ }
+
 for (const button of document.querySelectorAll('[data-dialog]')) {
   const dialog = document.getElementById(button.dataset.dialog);
   button.addEventListener('click', () => dialog.showModal());

@@ -117,10 +117,6 @@ body:has(.product-nav) .site-header { position: relative; }
 @media (prefers-reduced-motion: no-preference) {
   #account-actions { transform-origin: top right; animation: unfold .19s cubic-bezier(.18,.8,.26,1); }
   @keyframes unfold { from { opacity: 0; transform: translateY(-5px) scale(.96); } }
-  .portrait-mark g, .switch-mark path { transform-origin: center; transition: transform .28s ease-out; }
-  a:is(:hover, :focus-visible) .portrait-mark g { transform: translateY(-1px) rotate(-12deg); }
-  .sign-out:is(:hover, :focus-visible) .switch-mark path:first-child { transform: rotate(30deg); }
-  .sign-out:is(:hover, :focus-visible) .switch-mark path:last-child { transform: translateY(2px); }
 }
 #account-actions button:disabled { cursor: progress; opacity: .6; }
 #account-actions p:not(:empty) { padding: .5rem; color: #992b26; font-size: .88rem; }

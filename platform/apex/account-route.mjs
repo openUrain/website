@@ -21,6 +21,14 @@ export default {async fetch(request,env){
     request=new Request(url,{headers:request.headers});
   }
   const response=await settings.fetch(request,env);
+  if (path==='/account/logout' && request.method==='POST' && env.APEX_ACCOUNT_ISSUER_MODE==='apex' &&
+      response.status===303 && response.headers.get('location')==='/account?message=logout') {
+    // Only a completed CSRF-checked local logout may clear browser credentials.
+    // A global sign-out is a separately authenticated action.
+    for(const name of ['__Host-ou_login_sid','__Host-ou_csrf']){
+      response.headers.append('set-cookie',name+'=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0');
+    }
+  }
   return websiteResponse(path,response);
 }};
 

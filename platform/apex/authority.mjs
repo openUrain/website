@@ -1,5 +1,5 @@
 // Included only in the distinct opt-in composition; default Pages/settings builds do not import this.
-import {apexOrigin,accountIssuer,boundedBody,responseFailure} from './bridge.mjs';
+import {apexOrigin,boundedBody,responseFailure} from './bridge.mjs';
 export const authorityOrigin='https://apex-authority.openurain.internal:19553';
 export const authorityBinding='APEX_AUTHORITY_ORIGIN';
 export const machineOrigin='https://apex-oidc.openurain.internal:19653';
@@ -114,10 +114,6 @@ function safeLocation(value,path,method) {
        (url.searchParams.has('iss')&&url.searchParams.get('iss')!==apexOrigin))throw Error('callback proof');
     return target===NATIVE_CALLBACK?url.href:url.pathname+url.search;
   }
-  // Only the existing instance's exact Login V2 authorization hand-off can
-  // be localized. Callback proofs, arbitrary URLs and credential POSTs cannot.
-  if(path===AUTHORIZE && url.origin===accountIssuer && url.pathname===LOGIN+'/login' &&
-     url.searchParams.size===1 && url.searchParams.has('authRequest'))url.host=new URL(apexOrigin).host;
   if(url.origin!==apexOrigin)throw Error('location authority');
   if(path===LOGIN+'/login' && method==='POST' && url.pathname==='/account' && !url.search)return '/account';
   const keys=navigation.get(url.pathname);

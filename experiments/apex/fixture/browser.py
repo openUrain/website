@@ -12,8 +12,11 @@ pub=subprocess.check_output(['openssl','x509','-pubkey','-noout'],input=cert.enc
 der=subprocess.check_output(['openssl','pkey','-pubin','-outform','DER'],input=pub)
 pin=base64.b64encode(hashlib.sha256(der).digest()).decode()
 def check_layout(p):
+    p.wait_for_load_state('load')
+    p.evaluate("document.fonts.ready")
     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
-    assert p.evaluate("[...document.querySelectorAll('a,button')].filter(x=>x.getBoundingClientRect().height && x.getBoundingClientRect().height<43.9).length===0")
+    short=p.evaluate("[...document.querySelectorAll('a,button')].filter(x=>x.getBoundingClientRect().height && x.getBoundingClientRect().height<43.9).map(x=>[x.tagName,x.className,x.getBoundingClientRect().height])")
+    assert not short,short
 def snap(p,name):
     p.screenshot(path=str(out/(name+'.png')),animations='disabled',full_page=True)
 def new_context(browser,w):
@@ -48,18 +51,29 @@ def enter(c,w):
     page.goto(site)
     expect(page.get_by_role('link', name='Explore research')).to_be_visible()
     expect(page.get_by_role('link', name='Download Zibblu')).to_be_visible()
-    page.get_by_role('link',name='Log in').click()
-    expect(page).to_have_url(site+'/account')
+    # A direct visit keeps a keyboard-accessible native fallback.
+    page.goto(site+'/account')
+    expect(page.get_by_role('button',name='继续登录')).to_be_visible()
     check_layout(page)
     snap(page,'login-'+str(w))
-    page.get_by_role('button',name='继续登录').focus()
-    page.keyboard.press('Enter')
+    if w==320:
+        page.get_by_role('button',name='继续登录').focus()
+        page.keyboard.press('Enter')
+    else:
+        page.get_by_role('link',name='返回官网').click()
+        page.get_by_role('link',name='Log in').click()
     expect(page).to_have_url(site+'/')
+    assert page.evaluate("sessionStorage.getItem('openurain.loginClick')") is None
     toggle=page.get_by_role('button',name='账户菜单')
     toggle.click()
     page.keyboard.press('Escape')
     expect(toggle).to_have_attribute('aria-expanded','false')
     toggle.click()
+    for selector in ['a .portrait-mark g', 'button .switch-mark path']:
+        part = page.locator('#account-actions ' + selector).first
+        expect(part).to_be_attached()
+        part.locator('xpath=ancestor::*[self::a or self::button][1]').hover()
+        assert part.evaluate('node=>getComputedStyle(node).transform')=='none'
     snap(page,'menu-'+str(w))
     page.get_by_role('link',name='个人主页').click()
     expect(page.get_by_role('heading',name='个人资料')).to_be_visible()

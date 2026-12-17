@@ -21,8 +21,11 @@ export default {async fetch(request,env){
   }
   // An unbound password form cannot sign the visitor into the website.
   // Start a real browser transaction at the account entry instead.
-  if(path===login+'/login'&&request.method==='GET'&&!url.searchParams.has('authRequest'))
+  if(path===login+'/login'&&request.method==='GET'&&!url.searchParams.get('authRequest')){
+    const notice=url.searchParams.size===1 && url.searchParams.get('notice');
+    if(notice==='verified'||notice==='password_reset')return pageRedirect('/account/?message='+notice);
     return pageRedirect('/account');
+  }
   const post=request.method==='POST'&&isSignedAuthorityPath(path);
   const enrollment=isEnrollmentSignedGet(path,request.method,env);
   if(!post&&!enrollment)return forwardAuthority(request,env);
