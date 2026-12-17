@@ -10,6 +10,19 @@ const VENDOR_AGENT='__Host-zitadel.useragent';
 const TOKEN='/oauth/v2/token', REVOKE='/oauth/v2/revoke';
 const APEX_CALLBACK=apexOrigin+'/account/callback';
 const NATIVE_CALLBACK='http://127.0.0.1:18711/callback';
+const ZIBBLU_DESKTOP_CALLBACK='http://127.0.0.1:18712/callback';
+function nativeClients(env) {
+  const clients=new Map();
+  const pairs=[[env.APEX_AUTHORITY_NATIVE_CLIENT_ID,NATIVE_CALLBACK],
+    [env.APEX_AUTHORITY_ZIBBLU_DESKTOP_CLIENT_ID,ZIBBLU_DESKTOP_CALLBACK]];
+  for(const [id,callback] of pairs){
+    if(id===undefined||id==='')continue;
+    if(!/^[0-9]{1,24}$/.test(id)||id===env.APEX_AUTHORITY_WEB_CLIENT_ID||clients.has(id))
+      throw Error('invalid native authority client configuration');
+    clients.set(id,callback);
+  }
+  return clients;
+}
 const authorizing=new Set(['client_id','redirect_uri','response_type','scope','state','nonce','code_challenge','code_challenge_method','prompt']);
 const cookiePaths=new Map([['__Host-ou_csrf','/'],['__Host-ou_login_sid','/']]);
 const allowedOwnHeaders=['origin','sec-fetch-site','sec-fetch-mode','sec-fetch-dest','user-agent','content-type','accept'];
@@ -90,10 +103,10 @@ function validateCookie(value) {
      !/^[0-9]{1,4}$/.test(supplied.get('max-age')||'') || +supplied.get('max-age')>7200)throw Error('cookie boundary');
 }
 function matchAuthorize(clientId,callback,env) {
-  const web=env.APEX_AUTHORITY_WEB_CLIENT_ID, native=env.APEX_AUTHORITY_NATIVE_CLIENT_ID;
+  const clients=nativeClients(env);
   return /^[0-9]{1,24}$/.test(clientId||'') &&
-    ((clientId===web && callback===APEX_CALLBACK && web!==native) ||
-     (clientId===native && callback===NATIVE_CALLBACK && web!==native));
+    ((clientId===env.APEX_AUTHORITY_WEB_CLIENT_ID && callback===APEX_CALLBACK) ||
+     (clients.has(clientId) && clients.get(clientId)===callback));
 }
 function verifiedAuthorize(q,env) {
   const p=new URLSearchParams(q);
@@ -104,16 +117,17 @@ function verifiedAuthorize(q,env) {
     Boolean(p.get('state')) && Boolean(p.get('nonce')) &&
     (!p.has('prompt') || p.get('prompt')==='login');
 }
-function safeLocation(value,path,method) {
+function safeLocation(value,path,method,env) {
   if(!value || value.length>MAX_QUERY || /[\\\r\n]/.test(value) || value.startsWith('//'))throw Error('location format');
   const url=new URL(value,apexOrigin);
   if(url.username||url.password||url.hash)throw Error('location authority');
   const target=url.origin+url.pathname;
-  if(path===LOGIN+'/callback' && (target===APEX_CALLBACK||target===NATIVE_CALLBACK)){
+  const nativeTarget=[...nativeClients(env).values()].includes(target);
+  if(path===LOGIN+'/callback' && (target===APEX_CALLBACK||nativeTarget)){
     url.search=filteredQuery(url,proofQuery);
     if(!url.searchParams.get('code')||!url.searchParams.get('state')||
        (url.searchParams.has('iss')&&url.searchParams.get('iss')!==apexOrigin))throw Error('callback proof');
-    return target===NATIVE_CALLBACK?url.href:url.pathname+url.search;
+    return nativeTarget?url.href:url.pathname+url.search;
   }
   if(url.origin!==apexOrigin)throw Error('location authority');
   if(path===LOGIN+'/login' && method==='POST' && url.pathname==='/account' && !url.search)return '/account';
@@ -133,19 +147,19 @@ function nativeBody(path,bytes,env) {
   try {
     const form=new URLSearchParams(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
     const client=form.get('client_id');
-    if(!/^[0-9]{1,24}$/.test(client||'')||client!==env.APEX_AUTHORITY_NATIVE_CLIENT_ID||
-      client===env.APEX_AUTHORITY_WEB_CLIENT_ID)return false;
+    const callback=nativeClients(env).get(client);
+    if(!callback)return false;
     const exact=names=>names.length===form.size&&names.every(k=>form.getAll(k).length===1&&
       Boolean(form.get(k))&&!/[\r\n\x00]/.test(form.get(k)));
     if(path===REVOKE)return exact(['client_id','token','token_type_hint'])&&
       ['access_token','refresh_token'].includes(form.get('token_type_hint'));
     if(form.get('grant_type')==='authorization_code')return exact(['client_id','grant_type','code','redirect_uri','code_verifier'])&&
-      form.get('redirect_uri')===NATIVE_CALLBACK&&/^[A-Za-z0-9._~-]{43,128}$/.test(form.get('code_verifier'));
+      form.get('redirect_uri')===callback&&/^[A-Za-z0-9._~-]{43,128}$/.test(form.get('code_verifier'));
     if(form.get('grant_type')==='refresh_token')return exact(['client_id','grant_type','refresh_token']);
     return false;
   }catch{return false;}
 }
-function relay(response,path,method) {
+function relay(response,path,method,env) {
   const status=response.status;
   if(status===202){
     // Login V2 cannot yet confirm mail delivery. Preserve the cooldown and retry guidance.
@@ -155,7 +169,7 @@ function relay(response,path,method) {
   const headers=new Headers({'cache-control':'private, no-store','referrer-policy':'no-referrer'});
   const redirect=status===302||status===303;
   if(redirect){
-    headers.set('location',safeLocation(response.headers.get('location'),path,method));
+    headers.set('location',safeLocation(response.headers.get('location'),path,method,env));
     headers.set('x-content-type-options','nosniff');
   }else{
     if(response.headers.has('location'))throw Error('unexpected location');
@@ -201,7 +215,8 @@ export async function forwardAuthority(request,env,{trustedIngress,ingressVerifi
   let query,cookies;
   try { query=filteredQuery(url,route[request.method]);cookies=isLogin(url.pathname)?requestCookies(request.headers.get('cookie')):''; }
   catch { return responseFailure(400); }
-  if(url.pathname===AUTHORIZE&&!verifiedAuthorize(query,env))return responseFailure(400);
+  try { if(url.pathname===AUTHORIZE&&!verifiedAuthorize(query,env))return responseFailure(400); }
+  catch { return responseFailure(503); }
   if(url.pathname===LOGIN+'/callback'&&!new URLSearchParams(query).has('ticket'))return responseFailure(400);
   const headers=new Headers();
   for(const key of allowedOwnHeaders)if(request.headers.has(key))headers.set(key,request.headers.get(key));
@@ -249,6 +264,6 @@ export async function forwardAuthority(request,env,{trustedIngress,ingressVerifi
     const target=new URL(machine?machineOrigin:authorityOrigin);
     target.pathname=url.pathname;target.search=query;
     return relay(await binding.fetch(new Request(target,{method:request.method,headers,body,
-      redirect:'manual',signal:AbortSignal.timeout(15000)})),url.pathname,request.method);
+      redirect:'manual',signal:AbortSignal.timeout(15000)})),url.pathname,request.method,env);
   } catch { return responseFailure(503); }
 }

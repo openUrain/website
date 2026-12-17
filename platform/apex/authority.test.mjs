@@ -161,7 +161,10 @@ test('traced browser handoff and native grant/revoke use exact methods, paths an
   const env={...cfg(traced),[machineBinding]:{fetch:traced},APEX_AUTHORITY_WEB_CLIENT_ID:wc,APEX_AUTHORITY_NATIVE_CLIENT_ID:nc};
   const params=(id,redirect)=>new URLSearchParams({client_id:id,redirect_uri:redirect,response_type:'code',
     scope:'openid profile',state:'fixture-state',nonce:'fixture-nonce',code_challenge:'A'.repeat(43),code_challenge_method:'S256',tracking:'discard'});
-  for(const [id,next] of [[wc,webCallback],[nc,nativeCallback]]){
+  const zibClient='999',zibCallback='http://127.0.0.1:18712/callback';
+  assert.equal((await forwardAuthority(req('/oauth/v2/authorize?'+params(zibClient,zibCallback)),env)).status,400);
+  env.APEX_AUTHORITY_ZIBBLU_DESKTOP_CLIENT_ID=zibClient;
+  for(const [id,next] of [[wc,webCallback],[nc,nativeCallback],[zibClient,zibCallback]]){
     callback=next;
     const initial=await forwardAuthority(req('/oauth/v2/authorize?'+params(id,next),{headers:{cookie:'__Host-ou_csrf=synthetic'}}),env);
     assert.equal(initial.status,302);
@@ -170,14 +173,19 @@ test('traced browser handoff and native grant/revoke use exact methods, paths an
       headers:{cookie:'__Host-ou_login_sid=session%3Atoken; __Host-urain=not-authority'}
     }),env);
     assert.equal(result.status,302);
-    assert.equal(result.headers.get('location'),(id===wc?'/account/callback':nativeCallback)+'?code=fixture-code&state=fixture-state');
+    assert.equal(result.headers.get('location'),(id===wc?'/account/callback':next)+'?code=fixture-code&state=fixture-state');
   }
   const before=calls.length;
   assert.equal((await forwardAuthority(req('/oauth/v2/authorize?'+params(wc,nativeCallback)),env)).status,400);
   assert.equal((await forwardAuthority(req('/ui/v2/login/callback'),env)).status,400);
   const post=async(path,body)=>forwardAuthority(req(path,{method:'POST',body:new URLSearchParams(body),headers:{cookie:'__Host-ou_csrf=synthetic'}}),env);
   assert.equal((await post('/oauth/v2/token',{client_id:wc,grant_type:'refresh_token',refresh_token:'synthetic'})).status,400);
+  assert.equal((await forwardAuthority(req('/oauth/v2/authorize?'+params(zibClient,nativeCallback)),env)).status,400);
+  assert.equal((await forwardAuthority(req('/oauth/v2/authorize?'+params(zibClient,zibCallback)),
+    {...env,APEX_AUTHORITY_ZIBBLU_DESKTOP_CLIENT_ID:nc})).status,503);
+  assert.equal((await post('/oauth/v2/token',{client_id:zibClient,grant_type:'authorization_code',code:'synthetic',redirect_uri:nativeCallback,code_verifier:'A'.repeat(43)})).status,400);
   assert.equal(calls.length,before);
+  assert.equal((await post('/oauth/v2/token',{client_id:zibClient,grant_type:'authorization_code',code:'synthetic',redirect_uri:zibCallback,code_verifier:'A'.repeat(43)})).status,200);
   assert.equal((await post('/oauth/v2/token',{client_id:nc,grant_type:'authorization_code',code:'synthetic',redirect_uri:nativeCallback,code_verifier:'A'.repeat(43)})).status,200);
   assert.equal((await post('/oauth/v2/token',{client_id:nc,grant_type:'refresh_token',refresh_token:'synthetic'})).status,200);
   assert.equal((await post('/oauth/v2/revoke',{client_id:nc,token:'synthetic',token_type_hint:'refresh_token'})).status,200);
