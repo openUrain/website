@@ -6,7 +6,13 @@ import {setImmediate} from 'node:timers/promises';
 
 test('returning to a website tab reflects login and logout without stale responses winning',async()=>{
   const document=new EventTarget(),window=new EventTarget(),link={textContent:'Log in'};
-  document.querySelector=selector=>selector==='.nav-account'?link:null;
+  const menu=new EventTarget(),toggle=new EventTarget(),avatar=new EventTarget();
+  toggle.setAttribute=()=>{};
+  avatar.removeAttribute=()=>{};
+  const nodes={'.nav-account':link,'.account-toggle':toggle,'img':avatar,'#account-actions':{},
+    '.sign-out':new EventTarget(),'[role="alert"]':{}};
+  menu.querySelector=selector=>nodes[selector];
+  document.querySelector=selector=>selector==='.account-menu'?menu:null;
   document.visibilityState='visible';
   const replies=[];
   const fetch=(path,options)=>{
@@ -27,13 +33,18 @@ test('returning to a website tab reflects login and logout without stale respons
   assert.equal(replies.length,2);
   replies[1](true);
   await setImmediate();
-  assert.equal(link.textContent,'Account');
+  assert.equal(link.hidden,true);
+  assert.equal(toggle.hidden,false);
+  assert.equal(avatar.src,'/account/avatar');
   replies[0](false);
   await setImmediate();
-  assert.equal(link.textContent,'Account');
+  assert.equal(link.hidden,true);
+  assert.equal(toggle.hidden,false);
+  assert.equal(avatar.src,'/account/avatar');
   visit('hidden');
   visit('visible');
   replies[2](false);
   await setImmediate();
-  assert.equal(link.textContent,'Log in');
+  assert.equal(link.hidden,false);
+  assert.equal(toggle.hidden,true);
 });

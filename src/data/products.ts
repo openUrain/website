@@ -46,7 +46,7 @@ export const products: Product[] = [
       height: 1492,
       compact: { src: '/images/showcase/zibblu-compact.png', width: 960, height: 1524 },
       alt: 'Zibblu on Windows with a sample conversation about a book fair and a shared PDF',
-      caption: 'Windows · Sample chat',
+      caption: 'Development preview · Sample chat',
     },
     security: `${repo}/blob/main/docs/SECURITY.md`,
     hosting: `${repo}/blob/main/docs/ONLINE_DEPLOYMENT.md`,

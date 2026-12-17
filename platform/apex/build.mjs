@@ -23,15 +23,14 @@ const presence=route
 for(const file of accountAssets)
   await cp(new URL(file,ui),new URL(file,assets));
 
-// Opt-in candidate only. The official default build and all independently deployed product sites are unchanged.
+// Keep Pages static. The route build hashes the inline navigation script in _headers.
 const rewrite=async dir=>{
   for(const entry of await readdir(dir,{withFileTypes:true})) {
     const destination=new URL(entry.name+(entry.isDirectory()?'/':''),dir);
     if(entry.isDirectory())await rewrite(destination);
     else if(entry.name.endsWith('.html')){
       const html=await readFile(destination,'utf8');
-      const patched=html.replaceAll('href="https://account.openurain.com/account"','href="/account"')
-        .replace('</body>',presence+'</body>');
+      const patched=html.replace('</body>',presence+'</body>');
       if(html===patched)throw Error('account candidate rewrite unexpectedly empty');
       await writeFile(destination,patched);
     }

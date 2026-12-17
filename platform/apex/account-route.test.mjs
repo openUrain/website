@@ -46,3 +46,23 @@ test('result notices stay in /account/* while callback parameters and individual
   assert.deepEqual(seen,[['POST',apexOrigin+'/account/logout','csrf=example'],
     ['GET',apexOrigin+'/account?message=logout',''],['GET',apexOrigin+callback,'']]);
 });
+
+test('only a successful website session callback returns home and preserves the cookies',async()=>{
+  const issued='__Host-urain='+'a'.repeat(64)+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=900';
+  const clear='__Host-urain-tx=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0';
+  for(const [location,cookies,expected] of [
+    ['/account',[clear,issued],'/'],
+    ['/account',[clear],'/account'],
+    ['/account?message=failed',[clear],'/account/?message=failed'],
+  ]){
+    const env={...enabled,APEX_ACCOUNT_BRIDGE:{fetch(){
+      const headers=new Headers({location});
+      for(const cookie of cookies)headers.append('set-cookie',cookie);
+      return new Response(null,{status:303,headers});
+    }}};
+    const res=await route.fetch(request('/account/callback?code=fixture&state='+'a'.repeat(32)),env);
+    assert.equal(res.headers.get('location'),expected);
+    assert.deepEqual(res.headers.getSetCookie(),cookies);
+    assert.match(res.headers.get('cache-control'),/no-store/);
+  }
+});

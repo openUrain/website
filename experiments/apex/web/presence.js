@@ -1,17 +1,83 @@
-// Only an uncached boolean is used to personalize this otherwise static navigation.
-const accountLink=document.querySelector('.nav-account');
-let presenceVersion=0;
-function refreshAccountLink(){
-  if(!accountLink)return;
-  const version=++presenceVersion;
-  fetch('/account/presence',{credentials:'same-origin',cache:'no-store',redirect:'error'})
-    .then(result=>result.ok && result.json())
-    .then(state=>{
-      if(version===presenceVersion&&typeof state?.signedIn==='boolean')accountLink.textContent=state.signedIn?'Account':'Log in';
-    }).catch(()=>{});
-}
-refreshAccountLink();
-addEventListener('pageshow',event=>{if(event.persisted)refreshAccountLink();});
-document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='visible')refreshAccountLink();
-});
+(() => {
+  const menu = document.querySelector('.account-menu');
+  if (!menu) return;
+  const login = menu.querySelector('.nav-account');
+  const toggle = menu.querySelector('.account-toggle');
+  const avatar = menu.querySelector('img');
+  const panel = menu.querySelector('#account-actions');
+  const logout = menu.querySelector('.sign-out');
+  const error = menu.querySelector('[role="alert"]');
+  const options = { credentials: 'same-origin', mode: 'same-origin', cache: 'no-store', redirect: 'error' };
+  let revision = 0;
+
+  function expand(open) {
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  }
+
+  async function refresh() {
+    const current = ++revision;
+    try {
+      const result = await fetch('/account/presence', options);
+      const state = result.ok && await result.json();
+      if (current !== revision || typeof state?.signedIn !== 'boolean') return;
+      login.hidden = state.signedIn;
+      toggle.hidden = !state.signedIn;
+      avatar.hidden = true;
+      if (state.signedIn) {
+        avatar.src = '/account/avatar';
+      } else {
+        expand(false);
+        avatar.removeAttribute('src');
+        error.textContent = '';
+      }
+      return state.signedIn;
+    } catch { /* The ordinary Account link still works without presence. */ }
+  }
+
+  avatar.addEventListener('load', () => { avatar.hidden = false; });
+  avatar.addEventListener('error', () => { avatar.hidden = true; });
+  toggle.addEventListener('click', () => expand(panel.hidden));
+  menu.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !panel.hidden) {
+      expand(false);
+      toggle.focus();
+    }
+  });
+  document.addEventListener('click', event => {
+    if (!menu.contains(event.target)) expand(false);
+  });
+  document.addEventListener('focusin', event => {
+    if (!menu.contains(event.target)) expand(false);
+  });
+
+  logout.addEventListener('click', async () => {
+    if (logout.disabled) return;
+    logout.disabled = true;
+    error.textContent = '';
+    ++revision;
+    try {
+      // Read the existing form only on demand. Never render or store its contents.
+      const page = await fetch('/account/security', options);
+      if (!page.ok) throw Error();
+      const doc = new DOMParser().parseFromString(await page.text(), 'text/html');
+      const csrf = doc.querySelector('form[action="/account/logout"][method="post"] input[name="csrf"]')?.value;
+      if (!/^[a-f0-9]{64}$/.test(csrf)) throw Error();
+      await fetch('/account/logout', {
+        ...options, method: 'POST', redirect: 'follow', body: new URLSearchParams({ csrf }),
+      });
+    } catch { /* Check for expiry or a completed logout even if the network failed. */ }
+    const signedIn = await refresh();
+    logout.disabled = false;
+    if (signedIn === false) {
+      if (menu.contains(document.activeElement)) login.focus();
+    } else {
+      error.textContent = '无法确认注销，请重试或前往个人主页。';
+    }
+  });
+  refresh();
+  addEventListener('pageshow', event => { if (event.persisted) refresh(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !logout.disabled) refresh();
+  });
+})();

@@ -16,7 +16,9 @@ npm run build
 npm run preview
 ```
 
-Astro 将品牌首页 `/`、产品目录 `/products`、产品详情 `/products/zibblu`、`/products/stratide`，以及 404 和 sitemap 静态生成到 `dist/`。预览命令在构建后运行。
+Astro 将品牌首页 `/`、产品目录 `/products`、产品详情 `/products/zibblu`、`/products/stratide`，以及 404 和 sitemap 静态生成到 `dist/`。预览命令在构建后运行。默认构建同时生成带脚本哈希的 Pages 响应头。主站使用 [Account Worker Route](platform/apex/ROUTES.md) 处理认证，静态预览不提供真实登录。
+
+首页和产品页的 Zibblu 图标取自客户端 `apps/desktop/src-tauri/icons/icon.png`，聊天、窄屏、私密会话和视频编辑器使用 `assets/showcase/preview-*.png` 的开发版示例。更新时一起核对社交分享图、实际 Release 和各平台签名状态，避免把预览当作已发布界面。
 
 ## Cloudflare Pages
 

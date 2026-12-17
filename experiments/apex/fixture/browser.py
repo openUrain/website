@@ -46,15 +46,25 @@ def enter(c,w):
             receipts.append(path)
     page.on('response',navigation)
     page.goto(site)
+    page.get_by_role('button', name='Stratide').click()
+    expect(page.get_by_role('button', name='Stratide')).to_have_attribute('aria-pressed','true')
+    page.keyboard.press('ArrowLeft')
+    expect(page.get_by_role('link', name='Download Zibblu')).to_be_visible()
     page.get_by_role('link',name='Log in').click()
     expect(page).to_have_url(site+'/account')
     check_layout(page)
     snap(page,'login-'+str(w))
     page.get_by_role('button',name='继续登录').focus()
     page.keyboard.press('Enter')
-    try: expect(page.get_by_role('heading',name='个人资料')).to_be_visible()
-    except Exception:
-        print(hops,page.locator('body').inner_text()[:250]);raise
+    expect(page).to_have_url(site+'/')
+    toggle=page.get_by_role('button',name='账户菜单')
+    toggle.click()
+    page.keyboard.press('Escape')
+    expect(toggle).to_have_attribute('aria-expanded','false')
+    toggle.click()
+    snap(page,'menu-'+str(w))
+    page.get_by_role('link',name='个人主页').click()
+    expect(page.get_by_role('heading',name='个人资料')).to_be_visible()
     assert sum(h[0]=='/oauth/v2/authorize' for h in hops)==1
     assert len([x for x in c.cookies() if x['name']=='__Host-urain' and x['secure'] and x['httpOnly'] and x['sameSite']=='Lax' and x['domain']=='127.0.0.1'])==1
     assert page.evaluate('document.cookie')==''
@@ -83,7 +93,8 @@ with sync_playwright() as playwright:
         check_layout(p)
         snap(p,'sessions-'+str(w))
         p.get_by_role('link',name='返回官网').click()
-        p.get_by_role('link',name='Account',exact=True).click()
+        p.get_by_role('button',name='账户菜单').click()
+        p.get_by_role('link',name='个人主页').click()
         expect(p.get_by_role('heading',name='个人资料')).to_be_visible()
         assert sum(h[0]=='/oauth/v2/authorize' for h in hops)==1
         if w==320:
@@ -104,13 +115,23 @@ with sync_playwright() as playwright:
             expect(other_page.get_by_role('button',name='继续登录')).to_be_visible()
             assert not other_issues, other_issues
             other.close()
-        p.get_by_role('button',name='退出登录').click()
-        expect(p.get_by_role('button',name='继续登录')).to_be_visible()
+        if w==1440:
+            p.get_by_role('button',name='退出登录').click()
+            expect(p.get_by_role('button',name='继续登录')).to_be_visible()
+        else:
+            p.get_by_role('link',name='返回官网').click()
+            p.get_by_role('button',name='账户菜单').click()
+            if w==320:
+                expect(p.locator('.account-toggle img')).to_be_visible()
+            p.get_by_role('button',name='注销').click()
+            expect(p.get_by_role('link',name='Log in')).to_be_visible()
+            p.reload()
+            expect(p.get_by_role('link',name='Log in')).to_be_visible()
         assert not any(x['name']=='__Host-urain' for x in c.cookies())
         expected=['/account/login','/account/profile','/account/profile']
         if w==320:
             expected+=['/account/avatar','/account/revoke-others']
-        assert receipts==expected+['/account/logout']
+        assert receipts==expected+(['/account/logout'] if w==1440 else [])
         assert not issues, issues
         print(w, 'PASS: native constrained forms and no callback referrer',flush=True)
         c.close()

@@ -1,9 +1,9 @@
 # Account 的独立 Worker Route
 
 运行 `npm ci`、`npm run build:account-route` 和 `node --test platform/apex/*.test.mjs`。
-这是兼容现有 issuer 的候选构建。默认 `npm run build` 仍指向旧入口。
+默认 `npm run build` 使用相同的路由构建。登录成功且签发主站会话后回到官网首页。
 Pages 只接收根目录下的 `dist/`，不含 Functions。账号资源仅来自
-`platform/apex/dist/account/`，由 Worker 静态资源绑定提供。导航只查询同源的布尔登录状态。
+`platform/apex/dist/account/`，由 Worker 静态资源绑定提供。导航先读取同源的布尔登录状态，已登录时加载头像。点击注销时才从同源页面取得表单 CSRF，提交后复查登录状态。
 
 ## 发布边界
 

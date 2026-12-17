@@ -1,25 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 330" fill="none">
   <defs>
     <linearGradient id="port" x1="58" y1="108" x2="186" y2="202" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#c7b8ff"/>
-      <stop offset=".47" stop-color="#e9e1ff"/>
-      <stop offset="1" stop-color="#a096e5"/>
+      <stop stop-color="#79c3ff"/>
+      <stop offset=".47" stop-color="#e1f5ff"/>
+      <stop offset="1" stop-color="#50a3ff"/>
     </linearGradient>
     <linearGradient id="fold" x1="126" y1="225" x2="449" y2="58" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#7661cb"/>
-      <stop offset=".24" stop-color="#a390eb"/>
-      <stop offset="1" stop-color="#d5ccff"/>
+      <stop stop-color="#1372d3"/>
+      <stop offset=".24" stop-color="#3297ff"/>
+      <stop offset="1" stop-color="#bce5ff"/>
     </linearGradient>
     <linearGradient id="inside" x1="2%" x2="75%" y1="85%" y2="25%">
-      <stop stop-color="#7355c7"/>
-      <stop offset=".44" stop-color="#4e389f"/>
-      <stop offset="1" stop-color="#281c71"/>
+      <stop stop-color="#176dd3"/>
+      <stop offset=".44" stop-color="#094baa"/>
+      <stop offset="1" stop-color="#08346e"/>
     </linearGradient>
     <linearGradient id="wing" x1="222" y1="157" x2="327" y2="267" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#c5baff"/>
-      <stop offset=".38" stop-color="#f2eeff"/>
-      <stop offset=".72" stop-color="#d5c7ff"/>
-      <stop offset="1" stop-color="#aa91e4"/>
+      <stop stop-color="#8edaff"/>
+      <stop offset=".38" stop-color="#effaff"/>
+      <stop offset=".72" stop-color="#94d3ff"/>
+      <stop offset="1" stop-color="#328fff"/>
     </linearGradient>
     <linearGradient id="edge">
       <stop stop-color="#fff"/>
@@ -31,5 +31,5 @@
   <path d="M178 258 195 184 476 29Z" fill="url(#inside)"/>
   <path d="M195 184 476 29 328 302Z" fill="url(#wing)"/>
   <path d="M328 302 195 184 476 29M22 114 476 29M145 166 476 29" stroke="url(#edge)" stroke-width="2.2" stroke-linejoin="round"/>
-  <path d="M22 114 145 166 178 258M195 184 328 302" stroke="#6350b3" stroke-opacity=".34" stroke-width="1.5"/>
+  <path d="M22 114 145 166 178 258M195 184 328 302" stroke="#0c6bd8" stroke-opacity=".34" stroke-width="1.5"/>
 </svg>
