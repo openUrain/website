@@ -137,7 +137,14 @@ export default {
       return Response.json({signedIn:false},{headers:{'cache-control':'private, no-store',
         'referrer-policy':'no-referrer','x-content-type-options':'nosniff'}});
     }
-    try {return forwardAccount(request,env.APEX_ACCOUNT_BRIDGE,{issuer:settingsIssuer(env.APEX_ACCOUNT_ISSUER_MODE)});}
+    try {
+      const issuer=settingsIssuer(env.APEX_ACCOUNT_ISSUER_MODE);
+      if(env.APEX_BFF_ORIGIN){
+        if(issuer!==apexOrigin||env.APEX_ACCOUNT_BRIDGE)return responseFailure(503);
+        return forwardAccount(request,env.APEX_BFF_ORIGIN,{target:privateOrigin,issuer});
+      }
+      return forwardAccount(request,env.APEX_ACCOUNT_BRIDGE,{issuer});
+    }
     catch {return responseFailure(503);}
   },
 };

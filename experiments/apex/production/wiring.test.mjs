@@ -9,7 +9,7 @@ import {join} from 'node:path';
 import pages,{accountIssuer,apexOrigin,privateOrigin,paths} from '../../../platform/apex/bridge.mjs';
 import worker from '../../../platform/apex/worker.mjs';
 import {fixedPrivateTransport,privateIngress,productionHandler} from './runtime.mjs';
-import {backchannelIssuer,settingsWiring} from './serve.mjs';
+import {backchannelIssuer,privatePorts,settingsWiring} from './serve.mjs';
 import {productionStore} from './session-store.mjs';
 import {fakeIssuer,syntheticUser} from '../fixture/identity.mjs';
 
@@ -254,4 +254,12 @@ test('exact apex issuer can complete the private Web flow without changing the l
   const staticRoutes={ASSETS:{fetch:async () => new Response('static',{status:404})}};
   for(const path of ['/oauth/v2/authorize','/oauth/v2/token','/ui/v2/login','/.well-known/openid-configuration'])
     assert.equal((await pages.fetch(makeRequest(path),staticRoutes)).status,404);
+});
+
+test('isolated cutover listener cannot serve the previous issuer',()=>{
+  assert.deepEqual(privatePorts({}),{settings:19453,gateway:19463,identity:19473});
+  assert.throws(()=>privatePorts({APEX_PARALLEL_ORIGIN:'1'}),/issuer/);
+  const cfg={APEX_ACCOUNT_ISSUER_MODE:'apex',APEX_IDP_EXPECTED_ISSUER:apexOrigin};
+  assert.throws(()=>privatePorts({...cfg,APEX_PARALLEL_ORIGIN:'true'}),/issuer/);
+  assert.deepEqual(privatePorts({...cfg,APEX_PARALLEL_ORIGIN:'1'}),{settings:19753,gateway:19763,identity:19773});
 });
