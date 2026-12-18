@@ -19,6 +19,12 @@ Pages 仅发布根目录的 `dist/`。以下 [Worker Routes](https://developers.
 - 账户 Worker 先校验路径，再从 `ASSETS` 读取 `platform/apex/dist/account/`。业务请求经 `APEX_BFF_ORIGIN` 访问私网服务，`APEX_ACCOUNT_ISSUER_MODE` 为 `apex`。身份 Worker 经 `APEX_AUTHORITY_ORIGIN` 和 `APEX_OIDC_MACHINE_ORIGIN` 分离浏览器与令牌请求。VPC Service 使用双向 TLS、完整证书和主机名校验。禁止公网回退。
 - 两个 Worker 都关闭 workers.dev、预览 URL、调用日志和追踪。示例配置默认关闭，实际绑定和密钥由部署环境管理。部署前对照当前生效版本核对绑定并执行 `wrangler deploy --dry-run`。不要直接将历史候选配置发布到现网。
 
+## 第三方登录（候选，默认关闭）
+
+现有 `/ui/v2/login/*` 包含登录服务的 `POST /ui/v2/login/social/start` 与 `GET /ui/v2/login/social/callback`。候选需另将 `openurain.com/idps/callback*` 指向同一身份 Worker：星号仅为携带查询参数，Worker 严格接受 `GET /idps/callback`，交给私网身份代理而非登录 UI。不扩大至 `/idps/*`。
+
+在隔离环境核对身份代理实际发出的 provider `redirect_uri`、两次回跳、浏览器事务 Cookie 和原应用回跳后，再考虑配置提供方。仅在本次验收所用的 Worker 和私网代理中将 `APEX_SOCIAL_LOGIN_ENABLED` 设为 `1`。不记录回跳查询、Cookie 或令牌。关闭开关即恢复既有登录行为，现有回调不变。
+
 ## 认证与限流
 
 官网点击 Log in 后，同标签页只消耗一次短时点击标记。登录仍通过带 CSRF 的 POST 和 Code/S256 完成。官网回调签发会话后回首页，头像菜单提供个人主页和注销。独立访问账户中心保留手动入口。

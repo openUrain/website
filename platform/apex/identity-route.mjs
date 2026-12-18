@@ -1,5 +1,5 @@
 import {apexOrigin,boundedBody,responseFailure} from './bridge.mjs';
-import {authorityPaths,forwardAuthority,isSignedAuthorityPath,isEnrollmentSignedGet,isEnrollmentPath} from './authority.mjs';
+import {authorityPaths,forwardAuthority,isSignedAuthorityPath,isEnrollmentSignedGet,isEnrollmentPath,routeEnabled} from './authority.mjs';
 import {authorityIngressContract,ingressKey} from './authority-ingress.mjs';
 import {originalVisitor} from './composition.mjs';
 
@@ -47,6 +47,7 @@ async function publicDiscovery(response){
 export default {async fetch(request,env){
   const url=new URL(request.url),path=url.pathname;
   if(url.origin!==apexOrigin || ![login,login+'/',...authorityPaths].includes(path))return responseFailure(404);
+  if(!routeEnabled(path,env))return responseFailure(404);
   if(env.APEX_AUTHORITY_ENABLED!=='1')return responseFailure(503);
   if(path==='/.well-known/openid-configuration')return publicDiscovery(await forwardAuthority(request,env));
   if(path===login || path===login+'/'){
