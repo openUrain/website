@@ -72,7 +72,7 @@ function requestCookies(value,path) {
   for(const piece of (value||'').split(';').map(x=>x.trim())){
     const i=piece.indexOf('=');
     const name=piece.slice(0,i), v=piece.slice(i+1);
-    if(i>0 && name===socialCookie && path===socialCallback){
+    if(i>0 && name===socialCookie && (path===socialStart||path===socialCallback)){
       if(!socialCookieValue(v))throw Error('invalid social cookie');
       keepCookie(piece,kept);
     }else if(i>0 && cookiePaths.has(name) && cookieValue.test(v))keepCookie(piece,kept);
