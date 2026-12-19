@@ -1,5 +1,5 @@
 import {apexOrigin,boundedBody,responseFailure} from './bridge.mjs';
-import {authorityPaths,forwardAuthority,isSignedAuthorityPath,isEnrollmentSignedGet,isEnrollmentPath,routeEnabled} from './authority.mjs';
+import {authorityPaths,forwardAuthority,isSignedAuthorityPath,isAuthoritySignedGet,isEnrollmentPath,routeEnabled} from './authority.mjs';
 import {authorityIngressContract,ingressKey} from './authority-ingress.mjs';
 import {originalVisitor} from './composition.mjs';
 
@@ -64,10 +64,10 @@ export default {async fetch(request,env){
     return pageRedirect('/account');
   }
   const post=request.method==='POST'&&isSignedAuthorityPath(path);
-  const enrollment=isEnrollmentSignedGet(path,request.method,env);
-  if(!post&&!enrollment)return forwardAuthority(request,env);
+  const signedGet=isAuthoritySignedGet(path,request.method,env);
+  if(!post&&!signedGet)return forwardAuthority(request,env);
   const visitor=originalVisitor(request);
-  if(!visitor)return enrollment&&!isEnrollmentPath(path)?forwardAuthority(request,env):responseFailure(403);
+  if(!visitor)return signedGet&&!isEnrollmentPath(path)?forwardAuthority(request,env):responseFailure(403);
   try{
     // Only direct-edge credential submissions count. OVH still owns the
     // authoritative account, invitation and delivery quotas.

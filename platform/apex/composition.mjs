@@ -1,5 +1,5 @@
 import pages,{apexOrigin,responseFailure,settingsIssuer} from './bridge.mjs';
-import {authorityPaths,authorityBinding,machineBinding,forwardAuthority,isSignedAuthorityPath,isEnrollmentSignedGet,isEnrollmentPath,routeEnabled} from './authority.mjs';
+import {authorityPaths,authorityBinding,machineBinding,forwardAuthority,isSignedAuthorityPath,isAuthoritySignedGet,isEnrollmentPath,routeEnabled} from './authority.mjs';
 import {canonicalIngressIp,authorityIngressContract,ingressKey} from './authority-ingress.mjs';
 
 export function originalVisitor(request){
@@ -26,14 +26,14 @@ export default {async fetch(request,env){
       APEX_AUTHORITY_NATIVE_CLIENT_ID:env.APEX_AUTHORITY_NATIVE_CLIENT_ID,
       [authorityBinding]:env.APEX_AUTHORITY_RELAY,[machineBinding]:env.APEX_MACHINE_RELAY,
     };
-    const enrollmentGet=isEnrollmentSignedGet(url.pathname,request.method,env);
-    if(!(request.method==='POST'&&isSignedAuthorityPath(url.pathname))&&!enrollmentGet)return forwardAuthority(request,endpoints);
-    const optionalEnrollment= enrollmentGet&&!isEnrollmentPath(url.pathname);
+    const signedGet=isAuthoritySignedGet(url.pathname,request.method,env);
+    if(!(request.method==='POST'&&isSignedAuthorityPath(url.pathname))&&!signedGet)return forwardAuthority(request,endpoints);
+    const optionalGet= signedGet&&!isEnrollmentPath(url.pathname);
     // Dedicated Pages enablement is not proof: operator must independently enforce and
     // verify the zone subrequest-deny rule before setting this separately gated switch.
-    if(env.APEX_INGRESS_VERIFIED!=='1')return optionalEnrollment?forwardAuthority(request,endpoints):responseFailure(503);
+    if(env.APEX_INGRESS_VERIFIED!=='1')return optionalGet?forwardAuthority(request,endpoints):responseFailure(503);
     const trustedIp=originalVisitor(request);
-    if(!trustedIp)return optionalEnrollment?forwardAuthority(request,endpoints):responseFailure(403);
+    if(!trustedIp)return optionalGet?forwardAuthority(request,endpoints):responseFailure(403);
     const {sign}=await authorityIngressContract(ingressKey(env.APEX_AUTHORITY_INGRESS_KEY));
     return forwardAuthority(request,endpoints,{signIngress:facts=>sign({...facts,trustedIp})});
   }catch{return responseFailure(503);}

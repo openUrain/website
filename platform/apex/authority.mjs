@@ -205,6 +205,8 @@ export const isSignedAuthorityPath=path=>isLogin(path)&&Object.hasOwn(entries.ge
 export const isMachineAuthorityPath=isMachine;
 export const isEnrollmentSignedGet=(path,method,env)=>method==='GET'&&env?.APEX_ENROLLMENT_UI_ENABLED==='1'&&
   [LOGIN+'/login',LOGIN+'/register',LOGIN+'/verify-email'].includes(path);
+export const isAuthoritySignedGet=(path,method,env)=>isEnrollmentSignedGet(path,method,env)||
+  (method==='GET'&&path===LOGIN+'/login'&&env?.APEX_SOCIAL_LOGIN_ENABLED==='1');
 export async function forwardAuthority(request,env,{trustedIngress,ingressVerifier,signIngress}={}) {
   const url=new URL(request.url), route=entries.get(url.pathname);
   if(url.origin!==apexOrigin||url.username||url.password||url.hash||!route)return responseFailure(404);
@@ -231,8 +233,8 @@ export async function forwardAuthority(request,env,{trustedIngress,ingressVerifi
     headers.set('x-openurain-authority-ingress',marker);
     return true;
   }
-  if(isEnrollmentSignedGet(url.pathname,request.method,env)){
-    // An unsigned login page is safe with enrollment CTAs withheld by Account.
+  if(isAuthoritySignedGet(url.pathname,request.method,env)){
+    // Account withholds enrollment CTAs and pilot social buttons without an attested visitor.
     // The enrollment pages themselves can never use the unsigned fallback.
     if(trustedIngress||signIngress||isEnrollmentPath(url.pathname)){
       try{if(!await attachIngress(new Uint8Array(0)))return responseFailure(503);}
