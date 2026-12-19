@@ -206,7 +206,8 @@ export const isMachineAuthorityPath=isMachine;
 export const isEnrollmentSignedGet=(path,method,env)=>method==='GET'&&env?.APEX_ENROLLMENT_UI_ENABLED==='1'&&
   [LOGIN+'/login',LOGIN+'/register',LOGIN+'/verify-email'].includes(path);
 export const isAuthoritySignedGet=(path,method,env)=>isEnrollmentSignedGet(path,method,env)||
-  (method==='GET'&&path===LOGIN+'/login'&&env?.APEX_SOCIAL_LOGIN_ENABLED==='1');
+  (method==='GET'&&env?.APEX_SOCIAL_LOGIN_ENABLED==='1'&&
+    (path===LOGIN+'/login'||(path===LOGIN+'/security'&&env?.APEX_SECURITY_UI_ENABLED==='1')));
 export async function forwardAuthority(request,env,{trustedIngress,ingressVerifier,signIngress}={}) {
   const url=new URL(request.url), route=entries.get(url.pathname);
   if(url.origin!==apexOrigin||url.username||url.password||url.hash||!route)return responseFailure(404);

@@ -142,10 +142,10 @@ test('scoped security and enrollment use exact signed methods across Pages and p
   const marker=await checker.sign({method:'GET',path:paths+'register',trustedIp:'192.0.2.9',body:new Uint8Array()});
   assert.equal(await checker.verify(marker,{method:'GET',path:paths+'verify-email',body:new Uint8Array()}),null);
   assert.equal(await checker.verify(marker,{method:'POST',path:paths+'register',body:new Uint8Array([1])}),null);
-  await assert.rejects(checker.sign({method:'GET',path:paths+'security',trustedIp:'192.0.2.9',body:new Uint8Array()}));
+  await assert.rejects(checker.sign({method:'GET',path:paths+'security/revoke-sessions',trustedIp:'192.0.2.9',body:new Uint8Array()}));
 });
 
-test('social-only pilot signs existing login GET across both edges and private authority',async()=>{
+test('social-only pilot signs existing login and enabled security GET across both edges and private authority',async()=>{
   const checker=await authorityIngressContract(ingressKey(key));
   const receipts=[];
   const upstream={async fetch(request){
@@ -172,7 +172,12 @@ test('social-only pilot signs existing login GET across both edges and private a
     assert.deepEqual(receipts.at(-1),[login,false]);
     assert.equal((await edge.fetch(make('/ui/v2/login/register',{headers}),directOptions)).status,404);
     assert.equal((await edge.fetch(make('/ui/v2/login/security',{headers}),directOptions)).status,200);
+    assert.deepEqual(receipts.at(-1),['/ui/v2/login/security',true]);
+    assert.equal((await edge.fetch(make('/ui/v2/login/security',{headers},{}),directOptions)).status,200);
     assert.deepEqual(receipts.at(-1),['/ui/v2/login/security',false]);
+    assert.equal((await edge.fetch(make('/ui/v2/login/security',{headers}),{...directOptions,APEX_SOCIAL_LOGIN_ENABLED:'0'})).status,200);
+    assert.deepEqual(receipts.at(-1),['/ui/v2/login/security',false]);
+    assert.equal((await edge.fetch(make('/ui/v2/login/security',{headers}),{...directOptions,APEX_SECURITY_UI_ENABLED:'0'})).status,404);
   }
   const before=receipts.length;
   const malformed='a'.repeat(66);
