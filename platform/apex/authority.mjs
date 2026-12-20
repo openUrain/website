@@ -8,6 +8,7 @@ const LOGIN='/ui/v2/login';
 const DISCOVERY='/.well-known/openid-configuration', JWKS='/oauth/v2/keys', AUTHORIZE='/oauth/v2/authorize';
 const VENDOR_AGENT='__Host-zitadel.useragent';
 const TOKEN='/oauth/v2/token', REVOKE='/oauth/v2/revoke';
+const CONSOLE_CALLBACK='https://console.openurain.com/auth/callback';
 const APEX_CALLBACK=apexOrigin+'/account/callback';
 const NATIVE_CALLBACK='http://127.0.0.1:18711/callback';
 const authorizing=new Set(['client_id','redirect_uri','response_type','scope','state','nonce','code_challenge','code_challenge_method','prompt']);
@@ -95,25 +96,39 @@ function matchAuthorize(clientId,callback,env) {
     ((clientId===web && callback===APEX_CALLBACK && web!==native) ||
      (clientId===native && callback===NATIVE_CALLBACK && web!==native));
 }
+// Console is a confidential Web app. Its token exchange stays on the private network.
+function consoleEnabled(env) {
+  const client=env.APEX_AUTHORITY_CONSOLE_CLIENT_ID, audience=env.APEX_AUTHORITY_CONSOLE_AUDIENCE;
+  const valid=id=>typeof id==='string' && /^[0-9]{10,24}$/.test(id);
+  return valid(client) && valid(audience) &&
+    ![audience,env.APEX_AUTHORITY_WEB_CLIENT_ID,env.APEX_AUTHORITY_NATIVE_CLIENT_ID,
+      env.APEX_AUTHORITY_ZIBBLU_DESKTOP_CLIENT_ID].includes(client);
+}
 function verifiedAuthorize(q,env) {
   const p=new URLSearchParams(q);
-  return matchAuthorize(p.get('client_id'),p.get('redirect_uri'),env) &&
+  const client=p.get('client_id'), callback=p.get('redirect_uri');
+  const bound=callback===CONSOLE_CALLBACK
+    ? consoleEnabled(env) && client===env.APEX_AUTHORITY_CONSOLE_CLIENT_ID &&
+      p.get('scope')==='openid urn:zitadel:iam:org:project:id:'+env.APEX_AUTHORITY_CONSOLE_AUDIENCE+':aud'
+    : matchAuthorize(client,callback,env);
+  return bound &&
     p.get('response_type')==='code' && p.get('code_challenge_method')==='S256' &&
     /^[A-Za-z0-9_-]{43}$/.test(p.get('code_challenge')||'') &&
     Boolean(p.get('scope')?.split(' ').includes('openid')) &&
     Boolean(p.get('state')) && Boolean(p.get('nonce')) &&
     (!p.has('prompt') || p.get('prompt')==='login');
 }
-function safeLocation(value,path,method) {
+function safeLocation(value,path,method,env) {
   if(!value || value.length>MAX_QUERY || /[\\\r\n]/.test(value) || value.startsWith('//'))throw Error('location format');
   const url=new URL(value,apexOrigin);
   if(url.username||url.password||url.hash)throw Error('location authority');
   const target=url.origin+url.pathname;
-  if(path===LOGIN+'/callback' && (target===APEX_CALLBACK||target===NATIVE_CALLBACK)){
+  const consoleTarget=target===CONSOLE_CALLBACK && value.startsWith(CONSOLE_CALLBACK+'?') && consoleEnabled(env);
+  if(path===LOGIN+'/callback' && (consoleTarget||target===APEX_CALLBACK||target===NATIVE_CALLBACK)){
     url.search=filteredQuery(url,proofQuery);
     if(!url.searchParams.get('code')||!url.searchParams.get('state')||
        (url.searchParams.has('iss')&&url.searchParams.get('iss')!==apexOrigin))throw Error('callback proof');
-    return target===NATIVE_CALLBACK?url.href:url.pathname+url.search;
+    return target===APEX_CALLBACK?url.pathname+url.search:url.href;
   }
   if(url.origin!==apexOrigin)throw Error('location authority');
   if(path===LOGIN+'/login' && method==='POST' && url.pathname==='/account' && !url.search)return '/account';
@@ -145,7 +160,7 @@ function nativeBody(path,bytes,env) {
     return false;
   }catch{return false;}
 }
-function relay(response,path,method) {
+function relay(response,path,method,env) {
   const status=response.status;
   if(status===202){
     // Login V2 cannot yet confirm mail delivery. Preserve the cooldown and retry guidance.
@@ -155,7 +170,7 @@ function relay(response,path,method) {
   const headers=new Headers({'cache-control':'private, no-store','referrer-policy':'no-referrer'});
   const redirect=status===302||status===303;
   if(redirect){
-    headers.set('location',safeLocation(response.headers.get('location'),path,method));
+    headers.set('location',safeLocation(response.headers.get('location'),path,method,env));
     headers.set('x-content-type-options','nosniff');
   }else{
     if(response.headers.has('location'))throw Error('unexpected location');
@@ -249,6 +264,6 @@ export async function forwardAuthority(request,env,{trustedIngress,ingressVerifi
     const target=new URL(machine?machineOrigin:authorityOrigin);
     target.pathname=url.pathname;target.search=query;
     return relay(await binding.fetch(new Request(target,{method:request.method,headers,body,
-      redirect:'manual',signal:AbortSignal.timeout(15000)})),url.pathname,request.method);
+      redirect:'manual',signal:AbortSignal.timeout(15000)})),url.pathname,request.method,env);
   } catch { return responseFailure(503); }
 }
