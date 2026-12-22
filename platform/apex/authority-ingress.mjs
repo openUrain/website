@@ -2,8 +2,8 @@
 const purpose='openurain:apex-account-authority:ingress:v1';
 const login='/ui/v2/login/';
 const postPaths=new Set(['login','recovery','reset-password','security/change-password','security/revoke-sessions',
-  'logout','register','verify-email','resend-verification'].map(part=>login+part));
-const getPaths=new Set(['login','register','verify-email'].map(part=>login+part));
+  'logout','register','verify-email','resend-verification','social/start'].map(part=>login+part));
+const getPaths=new Set(['login','security','register','verify-email'].map(part=>login+part));
 export function eligibleIngress(method,path){
   return method==='POST'&&postPaths.has(path)||method==='GET'&&getPaths.has(path);
 }

@@ -1,5 +1,6 @@
 // Included only in the distinct opt-in composition; default Pages/settings builds do not import this.
 import {apexOrigin,boundedBody,responseFailure} from './bridge.mjs';
+import {brokerCallback,socialStart,socialCallback,socialCookie,isSocialRoute,socialCookieValue,socialQuery,socialLocation} from './social-policy.mjs';
 export const authorityOrigin='https://apex-authority.openurain.internal:19553';
 export const authorityBinding='APEX_AUTHORITY_ORIGIN';
 export const machineOrigin='https://apex-oidc.openurain.internal:19653';
@@ -35,6 +36,9 @@ const entries=new Map([
   [LOGIN+'/recovery',{GET:new Set(['authRequest']),POST:new Set()}],
   [LOGIN+'/reset-password',{GET:new Set(['authRequest']),POST:new Set()}],
   [LOGIN+'/callback',{GET:new Set(['ticket'])}],
+  [socialStart,{POST:new Set()}],
+  [socialCallback,{GET:new Set()}],
+  [brokerCallback,{GET:new Set()}],
   [LOGIN+'/security',{GET:new Set()}],
   [LOGIN+'/security/change-password',{POST:new Set()}],
   [LOGIN+'/security/revoke-sessions',{POST:new Set()}],
@@ -56,7 +60,8 @@ const enrollmentPaths=new Set(['/register','/verify-email','/resend-verification
 const securityPaths=new Set(['/security','/security/change-password','/security/revoke-sessions','/logout'].map(x=>LOGIN+x));
 export const isEnrollmentPath=path=>enrollmentPaths.has(path);
 export function routeEnabled(path,env){
-  return (!securityPaths.has(path)||env?.APEX_SECURITY_UI_ENABLED==='1')&&
+  return (!isSocialRoute(path)||env?.APEX_SOCIAL_LOGIN_ENABLED==='1')&&
+    (!securityPaths.has(path)||env?.APEX_SECURITY_UI_ENABLED==='1')&&
     (!enrollmentPaths.has(path)||env?.APEX_ENROLLMENT_UI_ENABLED==='1');
 }
 const proofQuery=new Set(['code','state','iss']);
@@ -75,11 +80,15 @@ function filteredQuery(source,allow) {
   }
   return q.toString();
 }
-function requestCookies(value) {
+function requestCookies(value,path) {
   const kept=[];
   for(const piece of (value||'').split(';').map(x=>x.trim())){
     const i=piece.indexOf('=');
-    if(i>0 && cookiePaths.has(piece.slice(0,i)) && cookieValue.test(piece.slice(i+1)))keepCookie(piece,kept);
+    const name=piece.slice(0,i), v=piece.slice(i+1);
+    if(i>0 && name===socialCookie && (path===socialStart||path===socialCallback)){
+      if(!socialCookieValue(v))throw Error('invalid social cookie');
+      keepCookie(piece,kept);
+    }else if(i>0 && cookiePaths.has(name) && cookieValue.test(v))keepCookie(piece,kept);
   }
   return kept.join('; ');
 }
@@ -88,9 +97,10 @@ function keepCookie(piece,target) {
   if(target.some(x=>x.startsWith(name+'=')))throw Error('duplicate authority cookie');
   target.push(piece);
 }
-function validateCookie(value) {
+function validateCookie(value,route) {
   const [pair,...attrs]=value.split(';').map(x=>x.trim());
-  const pos=pair.indexOf('='), name=pair.slice(0,pos), path=cookiePaths.get(name);
+  const pos=pair.indexOf('='), name=pair.slice(0,pos), transaction=name===socialCookie;
+  const path=transaction&&(route===socialStart||route===socialCallback)?'/':cookiePaths.get(name);
   if(pos<=0||!path||!cookieValue.test(pair.slice(pos+1)))throw Error('unknown authority cookie');
   const supplied=new Map();
   for(const attr of attrs){
@@ -101,6 +111,7 @@ function validateCookie(value) {
   if(supplied.size!==5 || supplied.get('path')!==path || supplied.get('secure')!=='' ||
      supplied.get('httponly')!=='' || supplied.get('samesite')?.toLowerCase()!=='lax' ||
      !/^[0-9]{1,4}$/.test(supplied.get('max-age')||'') || +supplied.get('max-age')>7200)throw Error('cookie boundary');
+  if(transaction&&!socialCookieValue(pair.slice(pos+1),supplied.get('max-age')))throw Error('social cookie boundary');
 }
 function matchAuthorize(clientId,callback,env) {
   const clients=nativeClients(env);
@@ -121,6 +132,7 @@ function safeLocation(value,path,method,env) {
   if(!value || value.length>MAX_QUERY || /[\\\r\n]/.test(value) || value.startsWith('//'))throw Error('location format');
   const url=new URL(value,apexOrigin);
   if(url.username||url.password||url.hash)throw Error('location authority');
+  if(isSocialRoute(path))return socialLocation(path,url,apexOrigin);
   const target=url.origin+url.pathname;
   const nativeTarget=[...nativeClients(env).values()].includes(target);
   if(path===LOGIN+'/callback' && (target===APEX_CALLBACK||nativeTarget)){
@@ -182,6 +194,7 @@ function relay(response,path,method,env) {
     const cookies=response.headers.getSetCookie?.()??response.headers.getAll?.('set-cookie');
     if(!cookies||cookies.length>3)throw Error('cookie list');
     let seenAgent=false;
+    const seenCookies=new Set();
     for(const cookie of cookies){
       const pair=cookie.split(';',1)[0], pos=pair.indexOf('=');
       if(pos>0&&pair.slice(0,pos)===VENDOR_AGENT&&(((path===DISCOVERY||path===JWKS)&&status===200)||(path===AUTHORIZE&&redirect))){
@@ -190,7 +203,9 @@ function relay(response,path,method,env) {
         continue; // Deliberately never store or forward this vendor cookie.
       }
       if(!isLogin(path))throw Error('unexpected protocol cookie');
-      validateCookie(cookie);
+      if(isSocialRoute(path)&&seenCookies.has(pair.slice(0,pos)))throw Error('duplicate social cookie');
+      seenCookies.add(pair.slice(0,pos));
+      validateCookie(cookie,path);
       headers.append('set-cookie',cookie);
     }
   }
@@ -204,6 +219,9 @@ export const isSignedAuthorityPath=path=>isLogin(path)&&Object.hasOwn(entries.ge
 export const isMachineAuthorityPath=isMachine;
 export const isEnrollmentSignedGet=(path,method,env)=>method==='GET'&&env?.APEX_ENROLLMENT_UI_ENABLED==='1'&&
   [LOGIN+'/login',LOGIN+'/register',LOGIN+'/verify-email'].includes(path);
+export const isAuthoritySignedGet=(path,method,env)=>isEnrollmentSignedGet(path,method,env)||
+  (method==='GET'&&env?.APEX_SOCIAL_LOGIN_ENABLED==='1'&&
+    (path===LOGIN+'/login'||(path===LOGIN+'/security'&&env?.APEX_SECURITY_UI_ENABLED==='1')));
 export async function forwardAuthority(request,env,{trustedIngress,ingressVerifier,signIngress}={}) {
   const url=new URL(request.url), route=entries.get(url.pathname);
   if(url.origin!==apexOrigin||url.username||url.password||url.hash||!route)return responseFailure(404);
@@ -213,7 +231,8 @@ export async function forwardAuthority(request,env,{trustedIngress,ingressVerifi
   const binding=env?.[machine?machineBinding:authorityBinding];
   if(env?.APEX_AUTHORITY_ENABLED!=='1'||!binding?.fetch)return responseFailure(503);
   let query,cookies;
-  try { query=filteredQuery(url,route[request.method]);cookies=isLogin(url.pathname)?requestCookies(request.headers.get('cookie')):''; }
+  try { query=isSocialRoute(url.pathname)?socialQuery(url.pathname,url):filteredQuery(url,route[request.method]);
+    cookies=isLogin(url.pathname)?requestCookies(request.headers.get('cookie'),url.pathname):''; }
   catch { return responseFailure(400); }
   try { if(url.pathname===AUTHORIZE&&!verifiedAuthorize(query,env))return responseFailure(400); }
   catch { return responseFailure(503); }
@@ -230,8 +249,8 @@ export async function forwardAuthority(request,env,{trustedIngress,ingressVerifi
     headers.set('x-openurain-authority-ingress',marker);
     return true;
   }
-  if(isEnrollmentSignedGet(url.pathname,request.method,env)){
-    // An unsigned login page is safe with enrollment CTAs withheld by Account.
+  if(isAuthoritySignedGet(url.pathname,request.method,env)){
+    // Account withholds enrollment CTAs and pilot social buttons without an attested visitor.
     // The enrollment pages themselves can never use the unsigned fallback.
     if(trustedIngress||signIngress||isEnrollmentPath(url.pathname)){
       try{if(!await attachIngress(new Uint8Array(0)))return responseFailure(503);}
