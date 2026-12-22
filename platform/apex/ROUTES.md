@@ -25,7 +25,7 @@ Pages 仅发布根目录的 `dist/`。以下 [Worker Routes](https://developers.
 
 在隔离环境核对身份代理实际发出的 provider `redirect_uri`、两次回跳、浏览器事务 Cookie 和原应用回跳后，再考虑配置提供方。仅在本次验收所用的 Worker 和私网代理中将 `APEX_SOCIAL_LOGIN_ENABLED` 设为 `1`。不记录回跳查询、Cookie 或令牌。关闭开关即恢复既有登录行为，现有回调不变。
 
-单账号试点由 `social-pilot.mjs` 的 `socialPilot(current)` 包装已核验的现网身份 Worker。保留原有绑定、限流、私网连接、兼容日期和既有处理程序。使用受限绑定 `APEX_SOCIAL_PILOT_IP` 和开关 `APEX_SOCIAL_LOGIN_ENABLED`，安全页还依赖 `APEX_SECURITY_UI_ENABLED`。验收 IP 必须来自边缘直连请求，Account 另行核对原用户 ID、已验证邮箱和提供方身份。试点请求转发到私网前才添加 `X-OpenUrain-Social-Pilot`，不得从浏览器透传。普通回跳和密码提交始终交给原处理程序。回退时恢复原版本并撤销单独的回调路由。
+单账号试点由 `social-pilot.mjs` 的 `socialPilot(current)` 包装已核验的现网身份 Worker。保留原有绑定、限流、私网连接、兼容日期和既有处理程序。使用受限绑定 `APEX_SOCIAL_PILOT_IP` 和开关 `APEX_SOCIAL_LOGIN_ENABLED`，安全页还依赖 `APEX_SECURITY_UI_ENABLED`。验收 IP 必须来自边缘直连请求。首次登录从官网直接选择 Google 或 GitHub，Account 核实提供方身份和唯一已验证邮箱后继续登录同一用户 ID，无需先登录安全页。试点请求转发到私网前才添加 `X-OpenUrain-Social-Pilot`，不得从浏览器透传。普通回跳和密码提交始终交给原处理程序。回退时恢复原版本并撤销单独的回调路由。
 
 ## 认证与限流
 
