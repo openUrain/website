@@ -1,3 +1,13 @@
+// A text control can match :focus-visible even after a click. Typing keeps the current mode.
+document.addEventListener('pointerdown', () => {
+  document.documentElement.setAttribute('data-pointer-focus', '');
+}, true);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+    document.documentElement.removeAttribute('data-pointer-focus');
+  }
+}, true);
+
 (() => {
   const menu = document.querySelector('.account-menu');
   if (!menu) return;
@@ -9,15 +19,6 @@
   const error = menu.querySelector('[role="alert"]');
   const options = { credentials: 'same-origin', mode: 'same-origin', cache: 'no-store', redirect: 'error' };
   let revision = 0;
-
-  // A deliberate click in this tab can continue straight to the credentials form.
-  // Keep the ordinary link as the fallback. No credentials or OAuth data are stored.
-  login.addEventListener('click', event => {
-    if (!event.isTrusted || event.defaultPrevented || event.button !== 0 ||
-        event.ctrlKey || event.shiftKey || event.metaKey || event.altKey || login.hidden) return;
-    try { sessionStorage.setItem('openurain.loginClick', String(Date.now())); }
-    catch { /* Storage is optional. */ }
-  });
 
   function expand(open) {
     panel.hidden = !open;

@@ -17,7 +17,7 @@ const { id, name, icon, summary } = product;
     </h2>
     <p>{summary}</p>
     {id === 'zibblu'
-      ? <a class="action" href={productPath(id) + '#download'}>Download {name} {product.release.version}</a>
+      ? <a class="action" href={productPath(id) + '#download'}>Download {name}</a>
       : <a class="action" href={productPath(id) + '#research'}>Explore research</a>}
   </div>
   <div class="illustration">

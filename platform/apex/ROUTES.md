@@ -29,7 +29,7 @@ Pages 仅发布根目录的 `dist/`。以下 [Worker Routes](https://developers.
 
 ## 认证与限流
 
-官网点击 Log in 后，同标签页只消耗一次短时点击标记。登录仍通过带 CSRF 的 POST 和 Code/S256 完成。官网回调签发会话后回首页，头像菜单提供个人主页和注销。独立访问账户中心保留手动入口。
+官网 Log in 直达 /login。未登录时仅从同源账户表单获取 CSRF 字段，向固定的 /account/login 提交 POST，以 Code/S256 开始登录。整个过程不依赖浏览器存储。官网回调签发会话后回首页，头像菜单提供个人主页和注销。独立访问账户中心保留手动入口。
 认证响应禁止缓存。敏感 Cookie 使用主机范围、Secure、HttpOnly 和 SameSite。注销成功后清理官网及当前浏览器登录凭据。不得把回调查询、表单、Cookie、令牌或原始来源写入日志。
 
 [来源字段](https://developers.cloudflare.com/fundamentals/reference/http-headers/) 仅取自直接公网请求的 `CF-Connecting-IP`。

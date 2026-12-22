@@ -50,20 +50,23 @@ def enter(c,w):
     page.on('response',navigation)
     page.goto(site)
     expect(page.get_by_role('link', name='Explore research')).to_be_visible()
-    expect(page.get_by_role('link', name='Download Zibblu')).to_be_visible()
+    expect(page.locator('a[href="/products/zibblu#download"]')).to_be_visible()
     # A direct visit keeps a keyboard-accessible native fallback.
     page.goto(site+'/account')
-    expect(page.get_by_role('button',name='继续登录')).to_be_visible()
+    expect(page.get_by_role('button',name='登录 openUrain')).to_be_visible()
     check_layout(page)
     snap(page,'login-'+str(w))
     if w==320:
-        page.get_by_role('button',name='继续登录').focus()
+        page.get_by_role('button',name='登录 openUrain').focus()
         page.keyboard.press('Enter')
     else:
         page.get_by_role('link',name='返回官网').click()
-        page.get_by_role('link',name='Log in').click()
+        entry=page.get_by_role('link',name='Log in')
+        expect(entry).to_have_attribute('href','/login')
+        entry.click()
     expect(page).to_have_url(site+'/')
-    assert page.evaluate("sessionStorage.getItem('openurain.loginClick')") is None
+    if w!=320:
+        assert not any(h[0]=='/account' for h in hops[hops.index(('/login',200)):])
     toggle=page.get_by_role('button',name='账户菜单')
     toggle.click()
     page.keyboard.press('Escape')
@@ -84,15 +87,51 @@ def enter(c,w):
     snap(page,'profile-'+str(w))
     assert receipts==['/account/login']
     return page,hops,receipts,issues
+def check_product_pages(c,w):
+    page=c.new_page()
+    page.goto(site+'/products/zibblu')
+    release=page.locator('#download')
+    for platform,version in [('Windows','0.1.18'),('Linux','0.1.16'),('Android','0.1.16'),('iOS','0.1.16')]:
+        row=release.get_by_role('listitem').filter(has_text=platform)
+        expect(row).to_contain_text('v'+version)
+        link=row.get_by_role('link').get_attribute('href')
+        assert link.startswith('https://github.com/openUrain/Zibblu/releases/download/v'+version+'/Zibblu_'+version+'_')
+    for suffix in ('v0.1.18/SHA256SUMS.windows','v0.1.16/SHA256SUMS'):
+        expect(release.locator('a[href$="'+suffix+'"]')).to_have_count(1)
+    check_layout(page)
+    page.goto(site+'/products/stratide')
+    section=page.locator('#deployment')
+    expect(section).to_contain_text('openUrain account')
+    expect(section).to_contain_text('your own paper ledger')
+    expect(section.locator('a[download], a[href*="releases/download"]')).to_have_count(0)
+    record=page.get_by_role('radio',name='Fills')
+    record.click()
+    expect(record).to_be_checked()
+    assert record.evaluate("n=>getComputedStyle(n.nextElementSibling).outlineStyle==='none'")
+    page.keyboard.press('Tab')
+    page.keyboard.press('Shift+Tab')
+    expect(record).to_be_focused()
+    assert record.evaluate("n=>getComputedStyle(n.nextElementSibling).outlineStyle!=='none'")
+    check_layout(page)
+    page.close()
+
 with sync_playwright() as playwright:
     b=playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM','/usr/bin/chromium'),args=['--ignore-certificate-errors-spki-list='+pin,'--disable-dev-shm-usage'])
     for w in [1440,390,320]:
         c=new_context(b,w)
+        check_product_pages(c,w)
         p,hops,receipts,issues=enter(c,w)
         p.get_by_role('button',name='编辑').click()
         p.keyboard.press('Escape')
         p.get_by_role('button',name='编辑').click()
-        p.locator('#name').fill('晨雨')
+        field=p.locator('#name')
+        field.click()
+        field.fill('晨雨')
+        assert field.evaluate("el=>getComputedStyle(el).outlineStyle==='none'")
+        p.keyboard.press('Tab')
+        p.keyboard.press('Shift+Tab')
+        expect(field).to_be_focused()
+        assert field.evaluate("el=>getComputedStyle(el).outlineStyle!=='none'")
         p.get_by_role('button',name='保存',exact=True).click()
         expect(p.get_by_role('heading',name='晨雨')).to_be_visible()
         p.get_by_role('button',name='编辑').click()
@@ -138,12 +177,12 @@ with sync_playwright() as playwright:
             p.get_by_role('button',name='退出其他设备').click()
             p.get_by_role('button',name='确认退出').click()
             other_page.reload()
-            expect(other_page.get_by_role('button',name='继续登录')).to_be_visible()
+            expect(other_page.get_by_role('button',name='登录 openUrain')).to_be_visible()
             assert not other_issues, other_issues
             other.close()
         if w==1440:
             p.get_by_role('button',name='退出登录').click()
-            expect(p.get_by_role('button',name='继续登录')).to_be_visible()
+            expect(p.get_by_role('button',name='登录 openUrain')).to_be_visible()
         else:
             p.get_by_role('link',name='返回官网').click()
             p.get_by_role('button',name='账户菜单').click()

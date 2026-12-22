@@ -90,7 +90,7 @@ input {
   display:block; width:100%; margin-top:7px; min-height:47px; font:inherit;
   background:white; border-radius:7px; border:1px solid #899bb6; padding:9px 13px; color:var(--ink)
 }
-input:focus { outline:2px solid #2355c7; outline-offset:-2px; border-color:transparent }
+:where(html:not([data-pointer-focus])) input:focus { outline:2px solid #2355c7; outline-offset:-2px; border-color:transparent }
 input[type=file] { padding:3px; font-size:.9rem }
 input::file-selector-button { min-height:44px; color:var(--blue); border:0; background:var(--soft); padding-inline:12px; border-radius:4px; cursor:pointer; margin-right:10px }
 label { font-weight:560; font-size:.92rem }
@@ -135,5 +135,8 @@ footer { text-align:center; margin-top:auto; padding:2rem 1rem; font-size:.8rem;
 }
 @media (forced-colors:active) {
   .primary { border-color:ButtonText }
-  input:focus { outline-color:Highlight }
+  :where(html:not([data-pointer-focus])) input:focus { outline-color:Highlight }
 }
+
+/* Clicking a field must keep the caret without showing the keyboard outline. */
+html[data-pointer-focus] :focus { outline: none; }

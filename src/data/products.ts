@@ -16,10 +16,8 @@ interface ProductInfo {
 }
 
 interface Release {
-  version: string;
-  url: string;
-  checksum: string;
-  downloads: { platform: string; note: string; href: string }[];
+  builds: { version: string; url: string; checksum: string }[];
+  downloads: { platform: string; version: string; note: string; href: string }[];
 }
 
 export type Product = ProductInfo & (
@@ -28,8 +26,17 @@ export type Product = ProductInfo & (
 );
 
 const repo = `${site.github}/Zibblu`;
-const version = '0.1.16';
-const assets = `${repo}/releases/download/v${version}`;
+function build(version: string, checksums = 'SHA256SUMS') {
+  const assets = `${repo}/releases/download/v${version}`;
+  return {
+    version: 'v' + version,
+    url: `${repo}/releases/tag/v${version}`,
+    checksum: `${assets}/${checksums}`,
+    file: (suffix: string) => `${assets}/Zibblu_${version}_${suffix}`,
+  };
+}
+const windows = build('0.1.18', 'SHA256SUMS.windows');
+const crossPlatform = build('0.1.16');
 
 export const products: Product[] = [
   {
@@ -49,14 +56,12 @@ export const products: Product[] = [
     security: `${repo}/blob/main/docs/SECURITY.md`,
     hosting: `${repo}/blob/main/docs/ONLINE_DEPLOYMENT.md`,
     release: {
-      version: `v${version}`,
-      url: `${repo}/releases/tag/v${version}`,
-      checksum: `${assets}/SHA256SUMS`,
+      builds: [windows, crossPlatform],
       downloads: [
-        { platform: 'Windows', note: '10 / 11 · x64 · unsigned EXE', href: `${assets}/Zibblu_${version}_windows-x64_Setup.exe` },
-        { platform: 'Linux', note: 'Debian / Ubuntu · amd64 · DEB', href: `${assets}/Zibblu_${version}_linux-amd64.deb` },
-        { platform: 'Android', note: 'arm64-v8a · test-signed APK. Back up chats before uninstalling.', href: `${assets}/Zibblu_${version}_android-arm64-v8a-debug.apk` },
-        { platform: 'iOS', note: '16.4+ · arm64 · unsigned test IPA · sign to install', href: `${assets}/Zibblu_${version}_ios-arm64-unsigned.ipa` },
+        { platform: 'Windows', version: windows.version, note: '10 / 11 · x64 · unsigned EXE', href: windows.file('windows-x64_Setup.exe') },
+        { platform: 'Linux', version: crossPlatform.version, note: 'Debian / Ubuntu · amd64 · DEB', href: crossPlatform.file('linux-amd64.deb') },
+        { platform: 'Android', version: crossPlatform.version, note: 'arm64-v8a · test-signed APK. Back up chats before uninstalling.', href: crossPlatform.file('android-arm64-v8a-debug.apk') },
+        { platform: 'iOS', version: crossPlatform.version, note: '16.4+ · arm64 · unsigned test IPA · sign to install', href: crossPlatform.file('ios-arm64-unsigned.ipa') },
       ],
     },
   },
@@ -65,7 +70,7 @@ export const products: Product[] = [
     name: 'Stratide',
     headline: ['A-share research.', 'Paper trading only.'],
     tagline: 'A-share research and paper trading',
-    summary: 'Paper trading for A-shares on your own PC or server. No real funds or broker connection.',
+    summary: 'Test A-share strategies with simulated funds on Windows or in the cloud. No broker connection.',
     icon: '/brand/stratide.png',
     artwork: {
       src: '/images/showcase/stratide.png',

@@ -92,13 +92,31 @@ test('direct /login uses website flow, reload continues only the current history
   assert.equal((await get('/login',{method:'POST'})).status,405);
   const page=await get('/login');
   assert.equal(page.status,200);
-  const [,nonce,script]=(await page.text()).match(/<script nonce="([a-f0-9]+)">([\s\S]+?)<\/script>/);
-  assert.ok(page.headers.get('content-security-policy').includes("'nonce-"+nonce+"'"));
-  for(const [ref,signedIn,destination] of [[null,true,'/'],[null,false,'/account'],['tab_A',false,'/ui/v2/login/login?authRequest=tab_A'],['tab_B',true,'/ui/v2/login/login?authRequest=tab_B'],['https://example.invalid',false,'/account']]){
-    const actions=[];
+  const html=await page.text();
+  const [,nonce,script]=html.match(/<script nonce="([a-f0-9]+)">([\s\S]+?)<\/script>/);
+  const csp=page.headers.get('content-security-policy');
+  assert.ok(csp.includes("'nonce-"+nonce+"'") && csp.includes("form-action 'self'"));
+  assert.match(html, /<form[^>]+method="post" action="\/account\/login"/);
+  assert.doesNotMatch(html, /sessionStorage|继续登录/);
+  for(const [ref,signedIn,token,destination] of [
+    [null,true,null,'/'],[null,false,'a'.repeat(64),'POST'],
+    ['tab_A',false,null,'/ui/v2/login/login?authRequest=tab_A'],
+    ['tab_B',true,null,'/ui/v2/login/login?authRequest=tab_B'],
+    ['https://example.invalid',false,'bad','/account'],[null,false,null,'/account'],
+  ]){
+    const actions=[],visits=[];
+    const form={elements:{csrf:{value:''}},requestSubmit(){actions.push('POST')}};
     await runInNewContext(script,{history:{state:{loginRequest:ref}},location:{replace:path=>actions.push(path)},AbortSignal,
-      sessionStorage:{setItem:key=>actions.push(key)},fetch:async()=>Response.json({signedIn})});
-    assert.deepEqual(actions,destination==='/account'?['openurain.loginClick',destination]:[destination]);
+      document:{getElementById:()=>form},
+      DOMParser:class {parseFromString(){return {querySelector:()=>token?{value:token}:null}}},
+      fetch:async(path,options)=>{
+        visits.push([path,options.credentials,options.redirect,options.cache]);
+        return path==='/account/presence'?Response.json({signedIn}):new Response('fixture');
+      }});
+    assert.deepEqual(actions,[destination]);
+    if(destination==='POST')assert.equal(form.elements.csrf.value,token);
+    assert.deepEqual(visits, (destination.startsWith('/ui/')?[]:signedIn?['/account/presence']:['/account/presence','/account'])
+      .map(path=>[path,'same-origin','error','no-store']));
   }
 });
 

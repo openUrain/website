@@ -1,14 +1,12 @@
-// Consume the one-time click before navigating. Direct visits and errors show the entry page.
-try {
-  const clicked = Number(sessionStorage.getItem('openurain.loginClick'));
-  sessionStorage.removeItem('openurain.loginClick');
-  const age = Date.now() - clicked;
-  const form = document.querySelector('form[method="post"][action="/account/login"]');
-  if (form && !document.querySelector('.notice') && location.pathname === '/account' &&
-      !location.search && !location.hash && age >= 0 && age < 15000) {
-    form.requestSubmit();
+// A text control can match :focus-visible even after a click. Typing keeps the current mode.
+document.addEventListener('pointerdown', () => {
+  document.documentElement.setAttribute('data-pointer-focus', '');
+}, true);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+    document.documentElement.removeAttribute('data-pointer-focus');
   }
-} catch { /* The visible form still works without storage or requestSubmit. */ }
+}, true);
 
 for (const button of document.querySelectorAll('[data-dialog]')) {
   const dialog = document.getElementById(button.dataset.dialog);

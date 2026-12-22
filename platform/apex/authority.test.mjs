@@ -158,7 +158,7 @@ test('traced browser handoff and native grant/revoke use exact methods, paths an
     assert.equal(request.headers.get('authorization'),null);
     return url.pathname==='/oauth/v2/token'?Response.json({token_type:'Bearer'}):new Response('',{status:200});
   };
-  const env={...cfg(traced),[machineBinding]:{fetch:traced},APEX_AUTHORITY_WEB_CLIENT_ID:wc,APEX_AUTHORITY_NATIVE_CLIENT_ID:nc};
+  const env={...cfg(traced),[machineBinding]:{fetch:traced},APEX_AUTHORITY_WEB_CLIENT_ID:wc,APEX_AUTHORITY_NATIVE_CLIENT_ID:nc,APEX_AUTHORITY_ZIBBLU_DESKTOP_CLIENT_ID:undefined};
   const params=(id,redirect)=>new URLSearchParams({client_id:id,redirect_uri:redirect,response_type:'code',
     scope:'openid profile',state:'fixture-state',nonce:'fixture-nonce',code_challenge:'A'.repeat(43),code_challenge_method:'S256',tracking:'discard'});
   const zibClient='999',zibCallback='http://127.0.0.1:18712/callback';

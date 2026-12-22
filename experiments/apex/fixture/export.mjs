@@ -25,7 +25,7 @@ const templates=pages.map((doc,i)=>{
     .replaceAll(/href="\/account([^"]*)"/g,'href="#account$1"')
     .replaceAll(/action="\/account\/([^"]*)"/g,'data-form="$1"')
     .replaceAll(/<input type="hidden"[^>]+>/g,'')
-    .replaceAll('继续登录','体验登录')
+    .replaceAll('登录 openUrain','体验登录')
     .replaceAll('在 openUrain 安全页面完成验证。','正式版会前往安全页面验证。');
   return '<template id="page'+i+'">'+body+'</template>';
 }).join('');
@@ -38,6 +38,10 @@ let html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <div class="offline">离线体验 · 示例账号，刷新后重置。图片仅在本机预览。</div>
 <p role="status" id="msg"></p><div id="demo"></div>${templates}
 <script>
+document.addEventListener('pointerdown',()=>document.documentElement.setAttribute('data-pointer-focus',''),true);
+document.addEventListener('keydown',event=>{
+  if(event.key==='Tab'&&!event.ctrlKey&&!event.metaKey&&!event.altKey)document.documentElement.removeAttribute('data-pointer-focus');
+},true);
 const root=document.getElementById('demo'),message=document.getElementById('msg');
 let name='林澈',photo=null,other=true,loggedIn=false;
 const paths=['#welcome','#account','#account/security','#account/sessions'];

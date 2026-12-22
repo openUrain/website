@@ -33,9 +33,9 @@ p { color: var(--body); font-size: clamp(1rem, 1.32vw, 1.175rem); text-wrap: pre
 a { color: var(--accent); text-decoration: none; font-weight: 550; }
 a:not(.action):is(:hover, :focus-visible) { color: color-mix(in srgb, var(--accent), var(--ink) 20%); }
 a svg { vertical-align: -.2em; }
-:is(a, button):focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+:where(html:not([data-pointer-focus])) :is(a, button):focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 :is(main, section)[tabindex]:focus { outline: none; }
-main:focus-visible h1, section[tabindex]:focus-visible :is(h1, h2) { outline: 2px solid var(--accent); outline-offset: 4px; }
+:where(html:not([data-pointer-focus])) :is(main, section[tabindex]):focus-visible :is(h1, h2) { outline: 2px solid var(--accent); outline-offset: 4px; }
 ::selection { color: var(--ink); background: #d8e8ff; }
 .container { width: min(100% - 9vw, 74rem); margin-inline: auto; }
 .skip-link { position: fixed; top: -5rem; left: 1rem; padding: .75rem; z-index: 10; background: white; }
@@ -258,3 +258,6 @@ body:has(.sky) .site-header .nav-account:hover { background: #1036b4; }
   .site-header { position: relative; }
   :root, :root:has(.product-nav) { scroll-padding-top: .75rem; }
 }
+
+/* Clicking a field must keep the caret without showing the keyboard outline. */
+html[data-pointer-focus] :focus { outline: none; }

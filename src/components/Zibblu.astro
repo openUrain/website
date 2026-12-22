@@ -17,7 +17,7 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
     </h1>
     <div class="lead">
       <p>Share files with friends and keep reading saved chats when your signal drops.</p>
-      <a class="action" href="#download">Download {release.version}</a>
+      <a class="action" href="#download">Download {name}</a>
     </div>
     <div class="conversation">
       <ProductArtwork {artwork} />
@@ -81,20 +81,24 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
   <div class="container release">
     <div>
       <h2 id="download-title">Download {name}</h2>
-      <h3><a href={release.url}>{release.version} release notes <Arrow direction="diagonal" /></a></h3>
+      {release.builds.map(({version, url, checksum}) => (
+        <div class="release-links">
+          <a href={url}>{version} release notes <Arrow direction="diagonal" /></a>
+          <a href={checksum} aria-label={`SHA-256 checksums for ${version}`}>SHA-256 <Arrow direction="download" /></a>
+        </div>
+      ))}
     </div>
     <div>
       <ul>
-        {release.downloads.map(({platform, note, href}) => (
+        {release.downloads.map(({platform, version, note, href}) => (
           <li>
-            <span>{platform}<small>{note}</small></span>
-            <a class="action" href={href} aria-label={`Download ${name} for ${platform} ${note}`}>
+            <span>{platform} <span class="version">{version}</span><small>{note}</small></span>
+            <a class="action" href={href} aria-label={`Download ${name} for ${platform} ${version} ${note}`}>
               Download <Arrow direction="download" />
             </a>
           </li>
         ))}
       </ul>
-      <p><a href={release.checksum}>SHA-256 checksums <Arrow direction="download" /></a></p>
     </div>
   </div>
 </section>
@@ -194,8 +198,10 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
   .boundaries p { margin-top: 1.05rem; }
   h2 a { color: inherit; }
   h2 a :global(svg) { width: .75em; height: .75em; vertical-align: baseline; color: var(--accent); }
-  .release h3 a, .release p a { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; }
-  .release h3 { margin-top: .75rem; font-size: 1.05rem; letter-spacing: -.01em; }
+  .release-links a { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; }
+  .release-links { display: flex; flex-wrap: wrap; gap: 0 1.1rem; align-items: center; font-size: 1rem; }
+  .release-links:first-of-type { margin-top: 1rem; }
+  .version { color: var(--body); font-size: .94rem; white-space: nowrap; }
   .boundaries figure { align-self: center; }
   .boundaries img { border-radius: 12px; box-shadow: 0 17px 38px -12px #12457529; }
   #private { background: #0d1c30; color: white; --accent: #9aceff; --body: #d4e6fa; }
@@ -220,7 +226,6 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
   .release :global(svg) { flex: none; }
   .release li:first-child { padding-top: 0; }
   .release small { display: block; text-wrap: pretty; color: var(--body); font-size: .9rem; font-weight: 430; }
-  .release p { margin-top: 1.25rem; font-size: .95rem; }
   @media (max-width: 23rem) { .release li { flex-wrap: wrap; gap: .5rem; } }
   :is(#ai, #self-host) {
     display: flex;

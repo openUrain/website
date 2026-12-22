@@ -4,6 +4,7 @@ import { resolve, sep, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import sharp from 'sharp';
+import identity from '../../../platform/apex/identity-route.mjs';
 import { websiteResponse } from '../../../platform/apex/account-route.mjs';
 import { createHandler } from '../account.mjs';
 import { websiteStore, opaque } from '../store.mjs';
@@ -87,6 +88,13 @@ let provider,handle;
 const idp=await listen('localhost',r=>provider.handle(r));
 const site=await listen('127.0.0.1', async r=>{
   const path=new URL(r.url).pathname;
+  if(path==='/login') {
+    const response=await identity.fetch(new Request('https://openurain.com/login'),{APEX_AUTHORITY_ENABLED:'1'});
+    // The fixture's synthetic issuer uses a separate loopback origin.
+    const csp=response.headers.get('content-security-policy');
+    response.headers.set('content-security-policy',csp.replace("form-action 'self'", "form-action 'self' "+idp.origin));
+    return response;
+  }
   if(path==='/account/callback') return websiteResponse(path,await handle(r));
   if(path==='/account'|| (path.startsWith('/account/')&&!['/account/coast.svg','/account/ui.css','/account/ui.js'].includes(path))) return handle(r);
   return publicFiles(path);

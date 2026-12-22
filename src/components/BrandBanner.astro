@@ -61,7 +61,7 @@ import { products, productPath } from '../data/products';
       <div class="heading">
         <h2><a href={productPath(id)}><img src={icon} alt="" width="66" height="66" />{name}</a></h2>
         <a class="action" href={productPath(id) + (id === 'zibblu' ? '#download' : '#research')}>
-          {'release' in details ? `Download ${details.release.version}` : 'Explore research'}
+          {'release' in details ? `Download ${name}` : 'Explore research'}
         </a>
       </div>
       <p>{summary}</p>

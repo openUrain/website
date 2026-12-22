@@ -48,7 +48,9 @@ async function publicDiscovery(response){
 // document keeps its continuation in the current tab's history entry only.
 const entry = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <title>登录 — openUrain Account</title>
-<a href="/account">继续登录</a>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<noscript><a href="/account">登录 openUrain</a></noscript>
+<form id="start-login" method="post" action="/account/login" hidden><input type="hidden" name="csrf"></form>
 <script>
 (async () => {
   const ref=history.state?.loginRequest;
@@ -57,10 +59,22 @@ const entry = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
     return;
   }
   try {
-    const presence=await fetch('/account/presence',{cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(4000)});
+    const get=path=>fetch(path,{cache:'no-store',credentials:'same-origin',mode:'same-origin',redirect:'error',signal:AbortSignal.timeout(8000)});
+    const presence=await get('/account/presence');
     if(presence.ok && (await presence.json()).signedIn===true){location.replace('/');return;}
-  } catch {}
-  try {sessionStorage.setItem('openurain.loginClick',String(Date.now()));} catch {}
+    // Only take the CSRF field from the existing Account form. Never copy its DOM or a target URL.
+    const challenge=await get('/account');
+    if(challenge.ok){
+      const page=new DOMParser().parseFromString(await challenge.text(),'text/html');
+      const csrf=page.querySelector('form[method="post"][action="/account/login"] input[type="hidden"][name="csrf"]')?.value;
+      if(/^[a-f0-9]{64}$/.test(csrf||'')){
+        const form=document.getElementById('start-login');
+        form.elements.csrf.value=csrf;
+        form.requestSubmit();
+        return;
+      }
+    }
+  } catch { /* The manual Account entry remains available. */ }
   location.replace('/account');
 })();
 </script></html>`;
@@ -75,7 +89,7 @@ export default {async fetch(request,env){
     return new Response(entry.replace('<script>','<script nonce="'+nonce+'">'),{headers:{
       'content-type':'text/html; charset=utf-8','cache-control':'private, no-store',
       'referrer-policy':'no-referrer','x-content-type-options':'nosniff',
-      'content-security-policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+      'content-security-policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     }});
   }
   if(url.origin!==apexOrigin || ![login,login+'/',...authorityPaths].includes(path))return responseFailure(404);
