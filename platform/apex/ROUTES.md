@@ -25,6 +25,8 @@ Pages 仅发布根目录的 `dist/`。以下 [Worker Routes](https://developers.
 
 在隔离环境核对身份代理实际发出的 provider `redirect_uri`、两次回跳、浏览器事务 Cookie 和原应用回跳后，再考虑配置提供方。仅在本次验收所用的 Worker 和私网代理中将 `APEX_SOCIAL_LOGIN_ENABLED` 设为 `1`。不记录回跳查询、Cookie 或令牌。关闭开关即恢复既有登录行为，现有回调不变。
 
+单账号试点由 `social-pilot.mjs` 的 `socialPilot(current)` 包装已核验的现网身份 Worker。保留原有绑定、限流、私网连接、兼容日期和既有处理程序。使用受限绑定 `APEX_SOCIAL_PILOT_IP` 和开关 `APEX_SOCIAL_LOGIN_ENABLED`，安全页还依赖 `APEX_SECURITY_UI_ENABLED`。验收 IP 必须来自边缘直连请求，Account 另行核对原用户 ID、已验证邮箱和提供方身份。试点请求转发到私网前才添加 `X-OpenUrain-Social-Pilot`，不得从浏览器透传。普通回跳和密码提交始终交给原处理程序。回退时恢复原版本并撤销单独的回调路由。
+
 ## 认证与限流
 
 官网点击 Log in 后，同标签页只消耗一次短时点击标记。登录仍通过带 CSRF 的 POST 和 Code/S256 完成。官网回调签发会话后回首页，头像菜单提供个人主页和注销。独立访问账户中心保留手动入口。
