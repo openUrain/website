@@ -86,3 +86,28 @@ test('Independent threads competing for one pending login admit exactly one cons
   assert.deepEqual((await Promise.all(received)).sort(),[false,true]);
   a.close();
 });
+
+test('refreshable sessions survive inactivity and multiple years, logout beats rotation',async t=>{
+  const {file}=await workspace(t), day=86400;
+  let now=100;
+  const store=productionStore(file,{active:'test',keys:{test:random()}},{now:()=>now});
+  t.after(()=>store.close());
+  const token=random();
+  const create=()=>store.rotate(null,'demo',{expires:now+300,device:'synthetic',accessToken:random(),refreshToken:token});
+  const first=create(),inactive=create();
+  assert.equal(first.ttl,400*day);
+  for(const d of [31,366,670,1020]){
+    now=100+d*day;
+    const live=store.session(first.cookie);
+    assert.equal(store.renew(live,token,null,true),400*day);
+    if(d<400)assert.ok(store.session(inactive.cookie));
+  }
+  const next=create();
+  const old=store.session(next.cookie);
+  store.logout(next.cookie);
+  assert.throws(()=>store.renew(old,token,null,true),/unavailable/);
+  store.revokeOthers(store.session(first.cookie));
+  assert.equal(store.session(inactive.cookie),undefined);
+  now=100+3650*day;
+  assert.equal(store.session(first.cookie),undefined);
+});

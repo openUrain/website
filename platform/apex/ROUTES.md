@@ -11,7 +11,7 @@ Pages 仅发布根目录的 `dist/`。以下 [Worker Routes](https://developers.
 | Worker 与入口 | 路径 |
 | --- | --- |
 | `openurain-account-center-v2` · `account-route.mjs` | `/account`、`/account/*` |
-| `openurain-account-identity` · `identity-route.mjs` | `/ui/v2/login`、`/ui/v2/login/*`、`/.well-known/openid-configuration`、`/oauth/v2/authorize*`、`/oauth/v2/keys`、`/oauth/v2/token`、`/oauth/v2/revoke` |
+| `openurain-account-identity` · `identity-route.mjs` | `/login`、`/ui/v2/login`、`/ui/v2/login/*`、`/.well-known/openid-configuration`、`/oauth/v2/authorize*`、`/oauth/v2/keys`、`/oauth/v2/token`、`/oauth/v2/revoke` |
 
 - 裸路径 `/account` 用作无查询入口。通知使用 `/account/?message=…`，回调使用 `/account/callback`。禁止扩大为 `/account*`。
 - 授权路由末尾的星号用于携带查询参数。Worker 只接受路径完全等于 `/oauth/v2/authorize` 的授权请求。只开放 `authority.mjs` 列明的路径、方法、参数、客户端及回调。管理、内省和内部转发接口保持私有。
@@ -46,9 +46,29 @@ Pages 仅发布根目录的 `dist/`。以下 [Worker Routes](https://developers.
 - 头像菜单只在用户点击注销时同源 GET `/account/logout`。返回的校验值禁止缓存，不能包含个人资料。GET 不删除会话。POST 仍须同源且带唯一匹配的 CSRF 校验值。官网会话过期时可用当前浏览器的入口校验值清理本地凭据，有效会话仍只接受该会话的校验值。POST 成功回跳并确认已退出后才切换菜单。旧版个人主页中的退出表单仍可直接提交。
 - 仅注册、重发验证邮件、找回密码的 POST 允许返回代表投递未确定的 HTTP 202。保持冷却提示与禁止缓存。核对邮箱验证、密码重置的通知可经 `/account/?message=…` 到达。回调缺少登录事务时提示重新登录，不进行换票。
 
+## Console 登录
+
+管理控制台使用单独登记的机密 Web 客户端。浏览器通过现有的 Account 登录页验证身份，授权完成后只能回到 `https://console.openurain.com/auth/callback`。Console 在服务端验证授权码、身份和角色。主站不授予管理员权限。
+
+- 登录 Worker 同时设置 `APEX_AUTHORITY_CONSOLE_CLIENT_ID` 和 `APEX_AUTHORITY_CONSOLE_AUDIENCE` 后才接受该客户端。第二项是获批的 Gateway 项目编号。两者必须为不同的数字编号。客户端不得与官网、Stratide、Zibblu 桌面端重合。公开配置和代码中不写入实际值。
+- 请求使用授权码、S256、state、nonce，范围固定为 openid 和该项目的受众声明。令牌交换、校验和撤销经私网完成。公开的原生客户端入口不接受 Console 凭据。
+- 发布前先确认 Account 私网入口已登记相同的客户端、回调与项目。按当前线上版本核对绑定、签名和原有产品路由。测试登录和退出并检查没有账户信息进入日志。回退时先暂停新的 Console 登录，恢复之前的 Worker 版本和对应的私网配置，保留现有用户资料和账目。
+
 ## 发布、检查与回退
 
 1. 记录 Pages、两项 Worker、路由、绑定、OVH 服务、组织策略和数据库备份的可恢复版本。核对专用服务健康、回退镜像和证书有效性。不要将含密钥的设置导出到仓库。
 2. 先核对私网依赖与后端，再核对 Worker，最后核对 Pages。检查主页、两款产品、404、账户入口、真实登录回首页、菜单、头像、注销、注册验证与找回。按已登记客户端核对 Discovery、JWKS、S256、回调、交换、续期及撤销。页面可达和模拟身份均不能代替真实回执。
 3. 旧域只为已知书签、元数据和受支持的 S256 发起请求转向主域。旧凭据 POST 返回 410，需在新域重开流程。旧 Cookie 不跨主机复制。确认客户端配置及遗留书签依赖后再退役旧域跳转。
 4. 发生持续认证异常时，按故障范围恢复上一组兼容的 Pages、Worker 和私网版本，逐项复查。跨 issuer 回退须同步核对旧入口、实例登录基址、客户端和授权回调，先确认旧链路可用。避免仅撤路由导致账户 404。禁止清库、覆盖现有账本或批量吊销会话。
+
+## 登录入口
+
+为身份 Worker 单独登记精确的 /login 路由。直接访问经现有 /account 表单和 CSRF 校验发起网站登录，回调成功后返回 /。登录表单渲染时由 Login V2 将地址收短为 /login，刷新由当前历史项恢复原授权请求。旧链接和 POST 仍使用原路径，禁用 JavaScript 时保留原表单。先发布短入口再更新 Login V2，回退顺序相反。不要记录查询串。
+
+仅在 Account 私网已为 Console 开通刷新授权后，将身份 Worker 与私网授权代理的 APEX_CONSOLE_PERSISTENT 同时设为 1。未启用时仅接受原授权范围。公开的令牌交换和撤销端点仍禁止 Console。
+
+## Windows 登录和网页登录期限
+
+Stratide 与 Zibblu 分别使用各自登记的客户端、PKCE S256 和本机回调端口 18711、18712。Stratide 请求产品与 Gateway 两个项目受众，Zibblu 增加 Gateway 授权。不得交换回调。Console 使用独立机密客户端和私网换票，公网换票路径拒绝 Console。
+
+Account 和 Console 的访问令牌仍保持短期有效。刷新凭据由后端轮换并加密保存。新授权在签发方的绝对与闲置期限均为 3650 天。活跃时继续写入 Secure、HttpOnly 的 Cookie，最长 400 天。旧会话的上游截止时间可能更早。退出、撤销和账号停用仍有效。浏览器清理站点数据或设备长时间离线后可能需要重新登录。入口兼容旧的 30 天 Cookie，以允许先升级入口，再切换 BFF。

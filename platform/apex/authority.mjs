@@ -9,6 +9,7 @@ const LOGIN='/ui/v2/login';
 const DISCOVERY='/.well-known/openid-configuration', JWKS='/oauth/v2/keys', AUTHORIZE='/oauth/v2/authorize';
 const VENDOR_AGENT='__Host-zitadel.useragent';
 const TOKEN='/oauth/v2/token', REVOKE='/oauth/v2/revoke';
+const CONSOLE_CALLBACK='https://console.openurain.com/auth/callback';
 const APEX_CALLBACK=apexOrigin+'/account/callback';
 const NATIVE_CALLBACK='http://127.0.0.1:18711/callback';
 const ZIBBLU_DESKTOP_CALLBACK='http://127.0.0.1:18712/callback';
@@ -119,9 +120,23 @@ function matchAuthorize(clientId,callback,env) {
     ((clientId===env.APEX_AUTHORITY_WEB_CLIENT_ID && callback===APEX_CALLBACK) ||
      (clients.has(clientId) && clients.get(clientId)===callback));
 }
+// Console is a confidential Web app. Its token exchange stays on the private network.
+function consoleEnabled(env) {
+  const client=env.APEX_AUTHORITY_CONSOLE_CLIENT_ID, audience=env.APEX_AUTHORITY_CONSOLE_AUDIENCE;
+  const valid=id=>typeof id==='string' && /^[0-9]{10,24}$/.test(id);
+  return valid(client) && valid(audience) &&
+    ![audience,env.APEX_AUTHORITY_WEB_CLIENT_ID,env.APEX_AUTHORITY_NATIVE_CLIENT_ID,
+      env.APEX_AUTHORITY_ZIBBLU_DESKTOP_CLIENT_ID].includes(client);
+}
 function verifiedAuthorize(q,env) {
   const p=new URLSearchParams(q);
-  return matchAuthorize(p.get('client_id'),p.get('redirect_uri'),env) &&
+  const client=p.get('client_id'), callback=p.get('redirect_uri');
+  const audience='urn:zitadel:iam:org:project:id:'+env.APEX_AUTHORITY_CONSOLE_AUDIENCE+':aud';
+  const bound=callback===CONSOLE_CALLBACK
+    ? consoleEnabled(env) && client===env.APEX_AUTHORITY_CONSOLE_CLIENT_ID &&
+      (p.get('scope')==='openid '+audience || (env.APEX_CONSOLE_PERSISTENT==='1' && p.get('scope')==='openid offline_access '+audience))
+    : matchAuthorize(client,callback,env);
+  return bound &&
     p.get('response_type')==='code' && p.get('code_challenge_method')==='S256' &&
     /^[A-Za-z0-9_-]{43}$/.test(p.get('code_challenge')||'') &&
     Boolean(p.get('scope')?.split(' ').includes('openid')) &&
@@ -135,11 +150,12 @@ function safeLocation(value,path,method,env) {
   if(isSocialRoute(path))return socialLocation(path,url,apexOrigin);
   const target=url.origin+url.pathname;
   const nativeTarget=[...nativeClients(env).values()].includes(target);
-  if(path===LOGIN+'/callback' && (target===APEX_CALLBACK||nativeTarget)){
+  const consoleTarget=target===CONSOLE_CALLBACK && value.startsWith(CONSOLE_CALLBACK+'?') && consoleEnabled(env);
+  if(path===LOGIN+'/callback' && (consoleTarget||target===APEX_CALLBACK||nativeTarget)){
     url.search=filteredQuery(url,proofQuery);
     if(!url.searchParams.get('code')||!url.searchParams.get('state')||
        (url.searchParams.has('iss')&&url.searchParams.get('iss')!==apexOrigin))throw Error('callback proof');
-    return nativeTarget?url.href:url.pathname+url.search;
+    return target===APEX_CALLBACK?url.pathname+url.search:url.href;
   }
   if(url.origin!==apexOrigin)throw Error('location authority');
   if(path===LOGIN+'/login' && method==='POST' && url.pathname==='/account' && !url.search)return '/account';

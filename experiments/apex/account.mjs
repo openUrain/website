@@ -1,3 +1,4 @@
+import {Expired} from './settings-gateway.mjs';
 import {opaque} from './store.mjs';
 import {callback} from './oidc.mjs';
 import {signedIn, signedOut} from './web/views.mjs';
@@ -41,7 +42,7 @@ function fromAccountForm(request, expectedOrigin) {
     request.headers.get('sec-fetch-dest') === 'document';
 }
 
-export function createHandler({flow,store,accounts,preview = false}) {
+export function createHandler({flow,store,accounts,refresh,preview = false}) {
   if (!accounts || (preview && !flow.origin.startsWith('https://127.0.0.1:'))) throw Error('not configured');
   // Chromium checks the redirect following the login form against form-action.
   // No settings form needs to leave the apex.
@@ -62,9 +63,20 @@ export function createHandler({flow,store,accounts,preview = false}) {
         return redirect('/account?message=failed',[clear(transaction)]);
       }
     }
-    const session = await store.session(sessionCookie);
+    let session = await store.session(sessionCookie);
+    if(session && refresh && path!=='/account/logout'){
+      try { await refresh(session); }
+      catch(e){ if(e instanceof Expired)session=null;else throw e; }
+    }
     // No bearer or identity details are exposed to other same-site pages.
     const active = session && path!=='/account/logout' && await accounts.active(session);
+    const renewed = () => {
+      if(!active||!store.grant||!store.renew)return [];
+      const grant=store.grant(session);
+      if(!grant.refreshToken)return [];
+      store.renew(session,grant.refreshToken,null,true);
+      return [cookie(sessionName,sessionCookie,34560000)];
+    };
     if(request.method==='GET') {
       if(path==='/account/logout') {
         // A menu click needs no profile or upstream call. A GET never signs anyone out.
@@ -73,7 +85,7 @@ export function createHandler({flow,store,accounts,preview = false}) {
         const cookies=session?[]:[cookie(loginCsrf,csrf,600)];
         return answer(200,JSON.stringify({csrf}),cookies,{'content-type':'application/json'});
       }
-      if(path==='/account/presence') return answer(200,JSON.stringify({signedIn:Boolean(active)}),[],{'content-type':'application/json'});
+      if(path==='/account/presence') return answer(200,JSON.stringify({signedIn:Boolean(active)}),renewed(),{'content-type':'application/json'});
       if(path==='/account/') return redirect('/account');
       if(path==='/account/avatar') {
         if(!active) return fail(401);
@@ -89,7 +101,7 @@ export function createHandler({flow,store,accounts,preview = false}) {
       const profile = await accounts.profile(session,path==='/account');
       if(!profile || profile.sub!==session.subject) return fail(403);
       const sessions = path==='/account/sessions'?await store.list(session.subject):[];
-      return answer(200,signedIn({authority:flow.authority,session,profile,sessions,path,preview,message:url.searchParams.get('message')}),[],{},"'self'");
+      return answer(200,signedIn({authority:flow.authority,session,profile,sessions,path,preview,message:url.searchParams.get('message')}),renewed(),{},"'self'");
     }
     if(request.method!=='POST'|| !writes.includes(path)) return fail(405);
     if(!fromAccountForm(request,flow.origin)) return fail(403);

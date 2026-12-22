@@ -34,12 +34,32 @@ export function fixedPrivateTransport({origin,address,port,tls}) {
     },close:()=>dispatcher.close(),
   };
 }
-export function productionHandler({store,clientId,secret,projectId,identityFetch,gatewayFetch,transportProof,issuer=accountIssuer}) {
+export function productionHandler({store,clientId,secret,projectId,identityFetch,gatewayFetch,transportProof,issuer=accountIssuer,persistent=false}) {
   if(!/^\d{1,24}$/.test(clientId||'')||!/^\d{1,24}$/.test(projectId||'')||typeof secret!=='string'||
     secret.length<24||secret===transportProof)throw Error('invalid account client');
   const accounts=settingsGateway({origin:gatewayOrigin,internalFetch:gatewayFetch,transportProof,normalize,grants:store});
-  const flow=codeFlow({clientId,secret,store,production:{projectId,identityFetch,admit:accounts.admit,issuer}});
-  const handle=createHandler({flow,store,accounts});
+  const flow=codeFlow({clientId,secret,store,production:{projectId,identityFetch,admit:accounts.admit,issuer,persistent}});
+  const inflight=new Map();
+  async function refresh(session) {
+    if(!persistent)return;
+    const existing=inflight.get(session.id);
+    if(existing)return existing;
+    const job=(async()=>{
+      const old=store.grant(session);
+      if(!old.refreshToken || old.accessUntil>Date.now()/1000+30)return;
+      try {
+        const next=await flow.refresh(session.subject,old.refreshToken);
+        // Commit only to a live session. The gateway still verifies each use.
+        store.renew(session,old.refreshToken,next,false);
+      } catch (err) {
+        if(err.error==='invalid_grant'){store.forget(session);throw new Expired();}
+        throw err;
+      }
+    })();
+    inflight.set(session.id,job);
+    try {await job;} finally {inflight.delete(session.id);}
+  }
+  const handle=createHandler({flow,store,accounts,refresh});
   return async request=>{
     try {return await handle(request);}
     catch(error){return responseFailure(error instanceof Expired?401:503);}

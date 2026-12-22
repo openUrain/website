@@ -44,8 +44,40 @@ async function publicDiscovery(response){
   }catch{return responseFailure(503);}
 }
 
+// The account entry still owns the CSRF-protected POST. An existing login
+// document keeps its continuation in the current tab's history entry only.
+const entry = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<title>登录 — openUrain Account</title>
+<a href="/account">继续登录</a>
+<script>
+(async () => {
+  const ref=history.state?.loginRequest;
+  if (typeof ref==='string' && /^[A-Za-z0-9_-]{1,256}$/.test(ref)) {
+    location.replace('/ui/v2/login/login?authRequest='+encodeURIComponent(ref));
+    return;
+  }
+  try {
+    const presence=await fetch('/account/presence',{cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(4000)});
+    if(presence.ok && (await presence.json()).signedIn===true){location.replace('/');return;}
+  } catch {}
+  try {sessionStorage.setItem('openurain.loginClick',String(Date.now()));} catch {}
+  location.replace('/account');
+})();
+</script></html>`;
+
 export default {async fetch(request,env){
   const url=new URL(request.url),path=url.pathname;
+  if(url.origin===apexOrigin && path==='/login'){
+    if(request.method!=='GET')return responseFailure(405);
+    if(url.search)return responseFailure(400);
+    if(env.APEX_AUTHORITY_ENABLED!=='1')return responseFailure(503);
+    const nonce=crypto.randomUUID().replaceAll('-','');
+    return new Response(entry.replace('<script>','<script nonce="'+nonce+'">'),{headers:{
+      'content-type':'text/html; charset=utf-8','cache-control':'private, no-store',
+      'referrer-policy':'no-referrer','x-content-type-options':'nosniff',
+      'content-security-policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+    }});
+  }
   if(url.origin!==apexOrigin || ![login,login+'/',...authorityPaths].includes(path))return responseFailure(404);
   if(!routeEnabled(path,env))return responseFailure(404);
   if(env.APEX_AUTHORITY_ENABLED!=='1')return responseFailure(503);
