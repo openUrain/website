@@ -1,5 +1,5 @@
 import {apexOrigin,boundedBody,responseFailure} from './bridge.mjs';
-import {authorityPaths,forwardAuthority,isSignedAuthorityPath,isEnrollmentSignedGet,isEnrollmentPath} from './authority.mjs';
+import {authorityPaths,forwardAuthority,isSignedAuthorityPath,isAuthoritySignedGet,isEnrollmentPath,routeEnabled} from './authority.mjs';
 import {authorityIngressContract,ingressKey} from './authority-ingress.mjs';
 import {originalVisitor} from './composition.mjs';
 
@@ -44,9 +44,56 @@ async function publicDiscovery(response){
   }catch{return responseFailure(503);}
 }
 
+// The account entry still owns the CSRF-protected POST. An existing login
+// document keeps its continuation in the current tab's history entry only.
+const entry = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<title>登录 — openUrain Account</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<noscript><a href="/account">登录 openUrain</a></noscript>
+<form id="start-login" method="post" action="/account/login" hidden><input type="hidden" name="csrf"></form>
+<script>
+(async () => {
+  const ref=history.state?.loginRequest;
+  if (typeof ref==='string' && /^[A-Za-z0-9_-]{1,256}$/.test(ref)) {
+    location.replace('/ui/v2/login/login?authRequest='+encodeURIComponent(ref));
+    return;
+  }
+  try {
+    const get=path=>fetch(path,{cache:'no-store',credentials:'same-origin',mode:'same-origin',redirect:'error',signal:AbortSignal.timeout(8000)});
+    const presence=await get('/account/presence');
+    if(presence.ok && (await presence.json()).signedIn===true){location.replace('/');return;}
+    // Only take the CSRF field from the existing Account form. Never copy its DOM or a target URL.
+    const challenge=await get('/account');
+    if(challenge.ok){
+      const page=new DOMParser().parseFromString(await challenge.text(),'text/html');
+      const csrf=page.querySelector('form[method="post"][action="/account/login"] input[type="hidden"][name="csrf"]')?.value;
+      if(/^[a-f0-9]{64}$/.test(csrf||'')){
+        const form=document.getElementById('start-login');
+        form.elements.csrf.value=csrf;
+        form.requestSubmit();
+        return;
+      }
+    }
+  } catch { /* The manual Account entry remains available. */ }
+  location.replace('/account');
+})();
+</script></html>`;
+
 export default {async fetch(request,env){
   const url=new URL(request.url),path=url.pathname;
+  if(url.origin===apexOrigin && path==='/login'){
+    if(request.method!=='GET')return responseFailure(405);
+    if(url.search)return responseFailure(400);
+    if(env.APEX_AUTHORITY_ENABLED!=='1')return responseFailure(503);
+    const nonce=crypto.randomUUID().replaceAll('-','');
+    return new Response(entry.replace('<script>','<script nonce="'+nonce+'">'),{headers:{
+      'content-type':'text/html; charset=utf-8','cache-control':'private, no-store',
+      'referrer-policy':'no-referrer','x-content-type-options':'nosniff',
+      'content-security-policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    }});
+  }
   if(url.origin!==apexOrigin || ![login,login+'/',...authorityPaths].includes(path))return responseFailure(404);
+  if(!routeEnabled(path,env))return responseFailure(404);
   if(env.APEX_AUTHORITY_ENABLED!=='1')return responseFailure(503);
   if(path==='/.well-known/openid-configuration')return publicDiscovery(await forwardAuthority(request,env));
   if(path===login || path===login+'/'){
@@ -63,10 +110,10 @@ export default {async fetch(request,env){
     return pageRedirect('/account');
   }
   const post=request.method==='POST'&&isSignedAuthorityPath(path);
-  const enrollment=isEnrollmentSignedGet(path,request.method,env);
-  if(!post&&!enrollment)return forwardAuthority(request,env);
+  const signedGet=isAuthoritySignedGet(path,request.method,env);
+  if(!post&&!signedGet)return forwardAuthority(request,env);
   const visitor=originalVisitor(request);
-  if(!visitor)return enrollment&&!isEnrollmentPath(path)?forwardAuthority(request,env):responseFailure(403);
+  if(!visitor)return signedGet&&!isEnrollmentPath(path)?forwardAuthority(request,env):responseFailure(403);
   try{
     // Only direct-edge credential submissions count. OVH still owns the
     // authoritative account, invitation and delivery quotas.

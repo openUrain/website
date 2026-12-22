@@ -2,6 +2,9 @@ import {DatabaseSync} from 'node:sqlite';
 import {createCipheriv,createDecipheriv,createHash,randomBytes} from 'node:crypto';
 import {Expired,Unavailable} from '../settings-gateway.mjs';
 
+// The server grant follows Account. A browser cookie has its own renewable
+// lifetime; renewing it never extends an upstream grant or revives logout.
+const browserAge=400*86400, grantLifetime=3650*86400;
 const ttl=1800, txTtl=300;
 const maxSession=8192,maxPerSubject=16,maxPending=2048, maxBytes=280*1024*1024;
 const cookieFormat=/^[a-f0-9]{64}$/;
@@ -92,7 +95,7 @@ export function productionStore(path,keyring,{now=()=>Math.floor(Date.now()/1000
       const [nonce,verifier]=JSON.parse(crypto.open(entry.key_id,entry.sealed,frames('login',id,stateDigest,entry.expires)));
       return {state,nonce,verifier};
     },
-    rotate(previous,subject,{expires,device,accessToken}){
+    rotate(previous,subject,{expires,device,accessToken,refreshToken}){
       if(typeof subject!=='string' || !identifier.test(subject)||typeof accessToken!=='string'||!tokenFormat.test(accessToken) ||
         typeof device!=='string'||device.length>100||!Number.isSafeInteger(expires))throw new Unavailable();
       return atomic(()=>{
@@ -104,9 +107,15 @@ export function productionStore(path,keyring,{now=()=>Math.floor(Date.now()/1000
         if(get('SELECT count(*) AS n FROM apex_session_v1').n>=limit||
           get('SELECT count(*) AS n FROM apex_session_v1 WHERE subject=?',subject).n>=maxPerSubject)throw new Unavailable();
         const cookie=opaque(),id=hash(cookie);
-        const [key,blob]=crypto.seal(accessToken,frames('session',id,subject,expires));
+        let payload=accessToken;
+        if(refreshToken!==undefined){
+          if(typeof refreshToken!=='string'||!tokenFormat.test(refreshToken))throw new Unavailable();
+          payload=JSON.stringify({accessToken,refreshToken,accessUntil:expires});
+          expires=started+grantLifetime;
+        }
+        const [key,blob]=crypto.seal(payload,frames('session',id,subject,expires));
         run('INSERT INTO apex_session_v1 VALUES(?,?,?,?,?,?,?,?)',id,subject,opaque(),started,expires,device,key,blob);
-        return {cookie,ttl:remaining};
+        return {cookie,ttl:Math.min(browserAge,expires-started)};
       });
     },
     session(cookie){const id=digest(cookie);return id?readSession(id,now()):null;},
@@ -122,14 +131,33 @@ export function productionStore(path,keyring,{now=()=>Math.floor(Date.now()/1000
         run('DELETE FROM apex_session_v1 WHERE subject=? AND id!=?',session.subject,session.id);
       });
     },
-    get(session){
-      const entry=get('SELECT key_id,sealed FROM apex_session_v1 WHERE id=? AND subject=? AND expires=? AND expires>?',
-        session.id,session.subject,session.expires,now());
+    grant(session){
+      const entry=get('SELECT key_id,sealed,expires FROM apex_session_v1 WHERE id=? AND subject=? AND expires>?',
+        session.id,session.subject,now());
       if(!entry)throw new Expired();
-      return crypto.open(entry.key_id,entry.sealed,frames('session',session.id,session.subject,session.expires));
+      const payload=crypto.open(entry.key_id,entry.sealed,frames('session',session.id,session.subject,entry.expires));
+      return payload.startsWith('{')?JSON.parse(payload):{accessToken:payload};
+    },
+    get(session){return this.grant(session).accessToken;},
+    renew(session,expected,next,extend){
+      return atomic(()=>{
+        const at=now(), row=readSession(session.id,at);
+        if(!row || row.subject!==session.subject||row.started+grantLifetime<=at)throw new Expired();
+        const stored=this.grant(session);
+        if(!stored.refreshToken||stored.refreshToken!==expected)throw new Unavailable();
+        if(next && (!tokenFormat.test(next.accessToken)||!tokenFormat.test(next.refreshToken)||
+          !Number.isSafeInteger(next.accessUntil)||next.accessUntil<=at))throw new Unavailable();
+        const expires=extend?row.started+grantLifetime:row.expires;
+        if(next||expires!==row.expires){
+          const [key,blob]=crypto.seal(JSON.stringify(next||stored),frames('session',row.id,row.subject,expires));
+          run('UPDATE apex_session_v1 SET key_id=?,sealed=?,expires=? WHERE id=?',key,blob,expires,row.id);
+        }
+        session.expires=expires;
+        return Math.min(browserAge,expires-at);
+      });
     },
     forget(session){
-      if(session?.id)run('DELETE FROM apex_session_v1 WHERE id=? AND subject=? AND expires=?',session.id,session.subject,session.expires);
+      if(session?.id)run('DELETE FROM apex_session_v1 WHERE id=? AND subject=?',session.id,session.subject);
     },
     sweep:check,
     close(){db.close();},

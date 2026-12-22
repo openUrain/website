@@ -12,6 +12,7 @@ const formPaths=['/account/login','/account/profile','/account/logout','/account
 export const paths=[...getPaths,...formPaths,'/account/avatar'];
 const get=new Set([...getPaths,'/account/avatar','/account/logout']);
 const post=new Set([...formPaths,'/account/avatar']);
+const sessionCookie=/^__Host-urain=[a-f0-9]{64}; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=(?:2592000|34560000)$/;
 const safeCookie=/^__Host-urain(?:-entry|-tx)?=[a-f0-9]{0,64}; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=\d{1,4}$/;
 const requestHeaders=['origin','sec-fetch-site','sec-fetch-mode','sec-fetch-dest','content-type','user-agent'];
 const responseHeaders=['content-type','content-security-policy','x-frame-options','x-content-type-options','permissions-policy','x-robots-tag'];
@@ -93,7 +94,7 @@ function outgoing(response,path,issuer) {
   for(const key of responseHeaders)if(response.headers.has(key))headers.set(key,response.headers.get(key));
   const cookies=response.headers.getSetCookie?.()??response.headers.getAll?.('set-cookie')??[];
   for(const cookie of cookies){
-    if(!safeCookie.test(cookie))throw Error('unexpected upstream cookie');
+    if(!safeCookie.test(cookie)&&!sessionCookie.test(cookie))throw Error('unexpected upstream cookie');
     headers.append('set-cookie',cookie);
   }
   const location=response.headers.get('location');

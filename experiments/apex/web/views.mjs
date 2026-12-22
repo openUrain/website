@@ -49,7 +49,7 @@ export function signedOut({csrf,preview,message,authority=issuer}) {
       <h1>openUrain 账户</h1>
       <p>登录后可管理个人资料、密码和登录设备。</p>
       <form action="/account/login" method="post">${csrfField(csrf)}
-        <button class="primary">继续登录</button>
+        <button class="primary">登录 openUrain</button>
       </form>
       <div class="entry-links">
         <a href="${authority}/ui/v2/login/recovery">忘记密码？</a>

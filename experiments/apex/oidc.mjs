@@ -24,7 +24,8 @@ export function codeFlow({clientId, secret, store, fixture, lab, production}) {
   const authority = lab?labOrigin(lab.issuer):fixture ? fixture.issuer : (production?.issuer ?? issuer);
   if(production && ![issuer,apex].includes(authority)) throw Error('invalid production issuer');
   if(origin===authority && !(production && authority===apex)) throw Error('invalid laboratory');
-  const scope=privateAuthority?scopes+' urn:zitadel:iam:org:project:id:'+privateAuthority.projectId+':aud urn:zitadel:iam:org:project:id:zitadel:aud':scopes;
+  const rolling=production?.persistent===true && authority===apex;
+  const scope=privateAuthority?scopes+(rolling?' offline_access':'')+' urn:zitadel:iam:org:project:id:'+privateAuthority.projectId+':aud urn:zitadel:iam:org:project:id:zitadel:aud':scopes;
   if (fixture && !/^https:\/\/localhost:\d+$/.test(authority)) throw Error('invalid fixture');
   const metadata = {
     issuer: authority, authorization_endpoint: authority + '/oauth/v2/authorize',
@@ -48,6 +49,22 @@ export function codeFlow({clientId, secret, store, fixture, lab, production}) {
   config.timeout = 5;
   return {
     origin,authority,atomicRotation:Boolean(production),
+    async refresh(subject,refreshToken) {
+      if(!rolling)throw Error('refresh disabled');
+      const grant=await oidc.refreshTokenGrant(config,refreshToken);
+      const at=Math.floor(Date.now()/1000);
+      if(!grant.access_token || grant.token_type?.toLowerCase()!=='bearer' ||
+        !Number.isFinite(grant.expires_in) || grant.expires_in<=0)throw Error('invalid renewal');
+      const {payload}=await jwtVerify(grant.access_token,keys,{
+        issuer:authority,audience:production.projectId,algorithms:['RS256'],subject,
+        requiredClaims:['jti','iat','exp','client_id'],
+      });
+      if(payload.client_id!==clientId || typeof payload.jti!=='string'|| !payload.jti ||
+          !Number.isFinite(payload.iat)||payload.iat>at+30||payload.iat<at-330||
+          ['nonce','at_hash','c_hash','azp','auth_time'].some(k=>k in payload))throw Error('invalid grant');
+      return {accessToken:grant.access_token,refreshToken:grant.refresh_token||refreshToken,
+        accessUntil:Math.floor(Math.min(payload.exp,at+grant.expires_in))};
+    },
     async begin() {
       const state = oidc.randomState(), nonce = oidc.randomNonce();
       const verifier = oidc.randomPKCECodeVerifier();
@@ -74,7 +91,7 @@ export function codeFlow({clientId, secret, store, fixture, lab, production}) {
         (claims.azp && claims.azp !== clientId) ||
         !(claims.aud === clientId || (Array.isArray(claims.aud) && claims.aud.includes(clientId) && claims.azp === clientId)) ||
         claims.iat > now + 30 || claims.iat < now - 330 ||
-        !grant.access_token || grant.token_type.toLowerCase() !== 'bearer' || grant.refresh_token ||
+        !grant.access_token || grant.token_type.toLowerCase() !== 'bearer' || Boolean(grant.refresh_token)!==rolling ||
         !Number.isFinite(grant.expires_in)) throw Error('invalid authorization');
       let tokenExpiry=now+grant.expires_in;
       if(privateAuthority) {
@@ -92,7 +109,7 @@ export function codeFlow({clientId, secret, store, fixture, lab, production}) {
       if (!(ttl > 0)) throw Error('stale identity');
       if(production) {
         await production.admit(claims.sub,grant.access_token);
-        return store.rotate(previousCookie,claims.sub,{expires:now+ttl,device,accessToken:grant.access_token});
+        return store.rotate(previousCookie,claims.sub,{expires:now+ttl,device,accessToken:grant.access_token,refreshToken:grant.refresh_token});
       }
       const created=await store.create(claims.sub,ttl,device);
       if(lab) {

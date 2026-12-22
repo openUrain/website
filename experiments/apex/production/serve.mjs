@@ -33,7 +33,7 @@ export function settingsWiring({env,read,store}) {
   const gateway=fixedPrivateTransport({origin:gatewayOrigin,address:env.APEX_GATEWAY_PRIVATE_IP,port:ports.gateway,tls:{
     ca:read('gateway-ca'),cert:read('gateway-client-cert'),key:read('gateway-client-key'),
   }});
-  const handle=productionHandler({store,identityFetch:idp.fetch,gatewayFetch:gateway.fetch,issuer,clientId:text('oidc-client-id'),
+  const handle=productionHandler({store,persistent:ports.identity===19773,identityFetch:idp.fetch,gatewayFetch:gateway.fetch,issuer,clientId:text('oidc-client-id'),
     secret:text('oidc-client-secret'),projectId:text('oidc-project-id'),transportProof:text('gateway-transport')});
   const server=privateIngress({handle,issuer,pins:text('bridge-client-pins').split(/\s+/),tls:{
     ca:read('bridge-client-ca'),key:read('bridge-server-key'),cert:read('bridge-server-cert'),

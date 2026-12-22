@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import pages,{originalVisitor} from './composition.mjs';
 import authority from './authority-worker.mjs';
+import identity from './identity-route.mjs';
 import native from './machine-worker.mjs';
 import {apexOrigin} from './bridge.mjs';
 import {authorityOrigin,machineOrigin} from './authority.mjs';
@@ -141,5 +142,47 @@ test('scoped security and enrollment use exact signed methods across Pages and p
   const marker=await checker.sign({method:'GET',path:paths+'register',trustedIp:'192.0.2.9',body:new Uint8Array()});
   assert.equal(await checker.verify(marker,{method:'GET',path:paths+'verify-email',body:new Uint8Array()}),null);
   assert.equal(await checker.verify(marker,{method:'POST',path:paths+'register',body:new Uint8Array([1])}),null);
-  await assert.rejects(checker.sign({method:'GET',path:paths+'security',trustedIp:'192.0.2.9',body:new Uint8Array()}));
+  await assert.rejects(checker.sign({method:'GET',path:paths+'security/revoke-sessions',trustedIp:'192.0.2.9',body:new Uint8Array()}));
+});
+
+test('social-only pilot signs existing login and enabled security GET across both edges and private authority',async()=>{
+  const checker=await authorityIngressContract(ingressKey(key));
+  const receipts=[];
+  const upstream={async fetch(request){
+    const path=new URL(request.url).pathname;
+    const marker=request.headers.get('x-openurain-authority-ingress');
+    const body=new Uint8Array(await request.arrayBuffer());
+    const verdict=marker&&await checker.verify(marker,{method:request.method,path,body});
+    if(marker)assert.equal(verdict?.ip,'192.0.2.9');
+    receipts.push([path,Boolean(marker)]);
+    return new Response('ok');
+  }};
+  const directOptions={...env,APEX_AUTHORITY_ORIGIN:{fetch:request=>authority.fetch(request,{
+    ...env,APEX_SOCIAL_LOGIN_ENABLED:'1',APEX_SECURITY_UI_ENABLED:'1',APEX_AUTHORITY_ORIGIN:upstream,
+  })},APEX_AUTHORITY_RELAY:{fetch:request=>authority.fetch(request,{
+    ...env,APEX_SOCIAL_LOGIN_ENABLED:'1',APEX_SECURITY_UI_ENABLED:'1',APEX_AUTHORITY_ORIGIN:upstream,
+  })},APEX_SOCIAL_LOGIN_ENABLED:'1',APEX_SECURITY_UI_ENABLED:'1'};
+  const headers={'cf-connecting-ip':'192.0.2.9','x-openurain-authority-ingress':'untrusted'};
+  for(const edge of [pages,identity]){
+    assert.equal((await edge.fetch(make(login+'?authRequest=fixture',{headers}),directOptions)).status,200);
+    assert.deepEqual(receipts.at(-1),[login,true]);
+    assert.equal((await edge.fetch(make(login+'?authRequest=fixture',{headers},{}),directOptions)).status,200);
+    assert.deepEqual(receipts.at(-1),[login,false]);
+    assert.equal((await edge.fetch(make(login+'?authRequest=fixture',{headers}),{...directOptions,APEX_SOCIAL_LOGIN_ENABLED:'0'})).status,200);
+    assert.deepEqual(receipts.at(-1),[login,false]);
+    assert.equal((await edge.fetch(make('/ui/v2/login/register',{headers}),directOptions)).status,404);
+    assert.equal((await edge.fetch(make('/ui/v2/login/security',{headers}),directOptions)).status,200);
+    assert.deepEqual(receipts.at(-1),['/ui/v2/login/security',true]);
+    assert.equal((await edge.fetch(make('/ui/v2/login/security',{headers},{}),directOptions)).status,200);
+    assert.deepEqual(receipts.at(-1),['/ui/v2/login/security',false]);
+    assert.equal((await edge.fetch(make('/ui/v2/login/security',{headers}),{...directOptions,APEX_SOCIAL_LOGIN_ENABLED:'0'})).status,200);
+    assert.deepEqual(receipts.at(-1),['/ui/v2/login/security',false]);
+    assert.equal((await edge.fetch(make('/ui/v2/login/security',{headers}),{...directOptions,APEX_SECURITY_UI_ENABLED:'0'})).status,404);
+  }
+  const before=receipts.length;
+  const malformed='a'.repeat(66);
+  assert.equal((await authority.fetch(new Request(authorityOrigin+login+'?authRequest=fixture',{
+    headers:{'x-openurain-authority-ingress':malformed},
+  }),{...env,APEX_SOCIAL_LOGIN_ENABLED:'1',APEX_AUTHORITY_ORIGIN:upstream})).status,503);
+  assert.equal(receipts.length,before);
 });

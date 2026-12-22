@@ -202,10 +202,10 @@ test('Pages service fetch and one VPC target reach real private mTLS + canonical
 });
 
 // This test bypasses the unchanged Pages bridge on purpose: no new public routes.
-test('exact apex issuer can complete the private Web flow without changing the legacy default',async t=>{
+for (const persistent of [false,true]) test('private Web flow, persistent='+persistent,async t=>{
   const tls=await certs(t,apexOrigin);
   const clientId='800124',projectId='700124',secret='fixture-_'+random(),transportProof=random();
-  const idp=await fakeIssuer(apexOrigin,{clientId,projectId,secret});
+  const idp=await fakeIssuer(apexOrigin,{clientId,projectId,secret,persistent});
   const calls=[];
   const server=createServer({key:tls.idpKey,cert:tls.idpCert},async(req,res)=>{
     try {
@@ -238,7 +238,7 @@ test('exact apex issuer can complete the private Web flow without changing the l
   };
   const old=await startLogin(productionHandler(deps));
   assert.equal(new URL(old.headers.get('location')).origin,accountIssuer);
-  const handler=productionHandler({...deps,issuer:apexOrigin}), login=await startLogin(handler);
+  const handler=productionHandler({...deps,issuer:apexOrigin,persistent}), login=await startLogin(handler);
   const authorize=new URL(login.headers.get('location'));
   assert.equal(authorize.origin,apexOrigin);
   assert.equal(authorize.pathname,'/oauth/v2/authorize');
@@ -252,6 +252,18 @@ test('exact apex issuer can complete the private Web flow without changing the l
   assert.equal(completed.headers.get('referrer-policy'),'no-referrer');
   const session=readCookie(completed,'__Host-urain');
   assert.ok(session);
+  if(persistent){
+    assert.match(completed.headers.getSetCookie().join(' '),/Max-Age=34560000/);
+    const stored=store.session(session.split('=')[1]),grant=store.grant(stored);
+    store.renew(stored,grant.refreshToken,{...grant,accessUntil:Math.floor(Date.now()/1000)+10},false);
+    const results=await Promise.all([1,2].map(()=>handler(makeRequest('/account/presence',{headers:{cookie:session}}))));
+    for(const r of results){
+      assert.equal((await r.json()).signedIn,true);
+      assert.match(r.headers.get('set-cookie'),/Max-Age=34560000/);
+    }
+    assert.equal(calls.filter(x=>x==='POST /oauth/v2/token').length,2);
+    assert.notEqual(store.grant(stored).refreshToken,grant.refreshToken);
+  }
   assert.equal((await handler(makeRequest('/account/security',{headers:{cookie:session}}))).status,200);
   for(const expected of ['POST /oauth/v2/token','GET /oauth/v2/keys','GET /oidc/v1/userinfo'])assert.ok(calls.includes(expected));
   const staticRoutes={ASSETS:{fetch:async () => new Response('static',{status:404})}};

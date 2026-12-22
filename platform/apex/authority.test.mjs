@@ -158,7 +158,7 @@ test('traced browser handoff and native grant/revoke use exact methods, paths an
     assert.equal(request.headers.get('authorization'),null);
     return url.pathname==='/oauth/v2/token'?Response.json({token_type:'Bearer'}):new Response('',{status:200});
   };
-  const env={...cfg(traced),[machineBinding]:{fetch:traced},APEX_AUTHORITY_WEB_CLIENT_ID:wc,APEX_AUTHORITY_NATIVE_CLIENT_ID:nc};
+  const env={...cfg(traced),[machineBinding]:{fetch:traced},APEX_AUTHORITY_WEB_CLIENT_ID:wc,APEX_AUTHORITY_NATIVE_CLIENT_ID:nc,APEX_AUTHORITY_ZIBBLU_DESKTOP_CLIENT_ID:undefined};
   const params=(id,redirect)=>new URLSearchParams({client_id:id,redirect_uri:redirect,response_type:'code',
     scope:'openid profile',state:'fixture-state',nonce:'fixture-nonce',code_challenge:'A'.repeat(43),code_challenge_method:'S256',tracking:'discard'});
   const zibClient='999',zibCallback='http://127.0.0.1:18712/callback';
@@ -275,4 +275,27 @@ test('recovery is signed independently of login; invite signup and native fallba
   assert.equal((await forwardAuthority(req('/oauth/v2/token',{method:'POST',body:new URLSearchParams({grant_type:'refresh_token'})}),reject)).status,503);
   assert.equal((await forwardAuthority(req('/ui/v2/login/register'),reject)).status,404);
   await assert.rejects(ingress.sign({trustedIp:'192.0.2.55',method:'GET',path:'/ui/v2/login/register',body}));
+});
+
+test('social step-up receipt stays inside the signed start and broker-return login handlers',async()=>{
+  const start='/ui/v2/login/social/start';
+  const settle='/ui/v2/login/social/callback';
+  const broker='/idps/callback';
+  const tx='x'.repeat(43), receipt='__Host-ou_social_tx='+tx;
+  const states=[];
+  const env={...cfg(async req=>{
+    states.push([new URL(req.url).pathname,req.headers.get('cookie')]);
+    return new Response(null,{status:200});
+  }),APEX_SOCIAL_LOGIN_ENABLED:'1'};
+  const c=await authorityIngressContract(crypto.getRandomValues(new Uint8Array(32)));
+  const signIngress=facts=>c.sign({...facts,trustedIp:'192.0.2.41'});
+  const auth=await forwardAuthority(req(start,{method:'POST',headers:{origin:apexOrigin,'content-type':'application/x-www-form-urlencoded',
+    cookie:'__Host-ou_csrf=fixture; '+receipt+'; marketing=ignored'},body:'csrf_token=fixture&social_totp=000000'}),env,{signIngress});
+  const callback=await forwardAuthority(req(settle+'?attempt='+tx+'&id=fixture&token=broker',{headers:{cookie:receipt}}),env);
+  const brokerCallback=await forwardAuthority(req(broker+'?state=fixture&code=fixture',{headers:{cookie:receipt}}),env);
+  const passwordPage=await forwardAuthority(req('/ui/v2/login/login?authRequest=fixture',{headers:{cookie:receipt}}),env);
+  assert.deepEqual([auth.status,callback.status,brokerCallback.status,passwordPage.status],[200,200,200,200]);
+  assert.deepEqual(states,[[start,'__Host-ou_csrf=fixture; '+receipt],[settle,receipt],[broker,null],['/ui/v2/login/login',null]]);
+  assert.equal((await forwardAuthority(req(start,{method:'POST',headers:{origin:apexOrigin,
+    'content-type':'application/x-www-form-urlencoded',cookie:receipt+'; '+receipt},body:'csrf_token=fixture&social_totp=000000'}),env,{signIngress})).status,400);
 });

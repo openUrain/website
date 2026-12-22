@@ -13,7 +13,7 @@ const basic=parse=>{
 const reply = (data, status = 200) => Response.json(data, {status, headers:{'cache-control':'no-store'}});
 export const syntheticUser = { sub:'sample-01', name:'林澈', email:'lin@example.test', email_verified:true };
 export async function fakeIssuer(origin, credentials) {
-  const scope = 'openid profile email' + (credentials.projectId?
+  const scope = 'openid profile email' + (credentials.persistent?' offline_access':'') + (credentials.projectId?
     ' urn:zitadel:iam:org:project:id:'+credentials.projectId+':aud urn:zitadel:iam:org:project:id:zitadel:aud':'');
   const {privateKey, publicKey} = await generateKeyPair('RS256');
   const key = {...await exportJWK(publicKey), alg:'RS256', kid:'test', use:'sig'};
@@ -41,6 +41,15 @@ export async function fakeIssuer(origin, credentials) {
         const body = await request.formData();
         const item = codes.get(body.get('code')); codes.delete(body.get('code'));
         const [id,secret,...bad]=basic(request.headers.get('authorization'));
+        if(credentials.persistent && body.get('grant_type')==='refresh_token'){
+          if(id!==credentials.clientId || secret!==credentials.secret || bad.length ||
+             body.get('refresh_token')!==credentials.current)return reply({error:'invalid_grant'},400);
+          credentials.current=opaque();
+          const renewed=await new SignJWT({client_id:id}).setProtectedHeader({alg:'RS256',kid:'test',typ:'at+jwt'})
+            .setIssuer(issuer).setAudience(credentials.projectId).setSubject(syntheticUser.sub)
+            .setIssuedAt().setJti(opaque()).setExpirationTime('10m').sign(privateKey);
+          return reply({access_token:renewed,refresh_token:credentials.current,token_type:'Bearer',expires_in:600,scope});
+        }
         if(!item || Date.now()-item.issued>60000 || bad.length || id!==credentials.clientId || secret!==credentials.secret ||
           body.get('redirect_uri')!==origin+'/account/callback' ||
           body.get('grant_type')!=='authorization_code' ||
@@ -52,7 +61,8 @@ export async function fakeIssuer(origin, credentials) {
         tokens.set(access_token,Date.now());
         const id_token=await new SignJWT({nonce:item.nonce}).setProtectedHeader({alg:'RS256',kid:'test'})
           .setIssuer(issuer).setAudience(credentials.clientId).setSubject(syntheticUser.sub).setIssuedAt().setExpirationTime('30m').sign(privateKey);
-        return reply({access_token, id_token, token_type:'Bearer', expires_in:1800, scope});
+        if(credentials.persistent)credentials.current=opaque();
+        return reply({access_token, refresh_token:credentials.current,id_token, token_type:'Bearer', expires_in:1800, scope});
       }
       if(url.pathname === '/oidc/v1/userinfo') {
         const token=request.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1];
