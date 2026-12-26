@@ -16,11 +16,13 @@ const { id, name, icon, summary } = product;
       <a href={productPath(id)}><img src={icon} alt="" width="48" height="48" />{name}</a>
     </h2>
     <p>{summary}</p>
-    {id === 'zibblu'
+    {id !== 'stratide'
       ? <a class="action" href={productPath(id) + '#download'}>Download {name}</a>
       : <a class="action" href={productPath(id) + '#research'}>Explore research</a>}
   </div>
   <div class="illustration">
-    {id === 'zibblu' ? <Flight /> : <SetupDiagram />}
+    {id === 'zibblu' ? <Flight /> : id === 'lock'
+      ? <a href={productPath(id)}><img src={product.artwork.src} alt={product.artwork.alt} width="1280" height="800" /></a>
+      : <SetupDiagram />}
   </div>
 </article>

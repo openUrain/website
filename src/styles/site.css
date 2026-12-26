@@ -140,6 +140,12 @@ body:has(.product-nav) .site-header { position: relative; }
 .action:hover { text-decoration: none; background: color-mix(in srgb, var(--accent), black 16%); }
 .action:active { transform: scale(.98); }
 
+.lock { --accent: #17568f; --wash: #f1f7fd; --shade: #163c65; }
+.lock .illustration a { width: 86%; max-width: 21rem; }
+@media (min-width: 44.01rem) {
+  .catalog:has(.lock) { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 4%; }
+  .catalog:has(.lock) .preview-copy { flex: 1; grid-template-rows: auto 1fr auto; }
+}
 .zibblu { --accent: #0564cf; --wash: #eaf6ff; --shade: #08448f; }
 .stratide { --accent: #1459bc; --wash: #eaf3ff; --shade: #194881; }
 .catalog {
