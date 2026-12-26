@@ -47,7 +47,7 @@ import { products, productPath } from '../data/products';
       <img src="/images/openurain-cap.webp" width="1120" height="1120" alt="" fetchpriority="high" />
     </span><span>rain</span>
   </h1>
-  <p>Messaging and market research tools <br />you can run on your own hardware.</p>
+  <p>Messaging, research and record keeping <br />you can run on your own hardware.</p>
   <button class="motion" type="button" aria-label="Pause animation" hidden>
     <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
       <path d="M4 3h3.5v12H4zm6.5 0H14v12h-3.5z" />
@@ -60,7 +60,7 @@ import { products, productPath } from '../data/products';
     <article class={id}>
       <div class="heading">
         <h2><a href={productPath(id)}><img src={icon} alt="" width="66" height="66" />{name}</a></h2>
-        <a class="action" href={productPath(id) + (id === 'zibblu' ? '#download' : '#research')}>
+        <a class="action" href={productPath(id) + (id === 'stratide' ? '#research' : '#download')}>
           {'release' in details ? `Download ${name}` : 'Explore research'}
         </a>
       </div>
@@ -164,6 +164,18 @@ import { products, productPath } from '../data/products';
   .sky p { color: #304361; font-size: clamp(1.04rem, 1.52vw, 1.55rem); font-weight: 480; line-height: 1.4; margin: 2.35vw auto 0; letter-spacing: -.02em; }
   #products { display: grid; grid-template-columns: 1fr 1fr; }
   article { overflow: hidden; padding: clamp(2rem, 4vw, 5rem) 4.5vw 0; }
+  article.lock { background: #fff7eb; grid-column: 1 / -1; }
+  @media (min-width: 52.01rem) {
+    article.lock {
+      display: grid;
+      grid-template-columns: 36% minmax(0, 1fr);
+      gap: 1.3rem 7%;
+      align-content: center;
+    }
+    .lock .heading { align-self: end; justify-content: flex-start; }
+    .lock p { margin-top: 0; }
+    .lock .screen { grid-column: 2; grid-row: 1 / 3; }
+  }
   article.zibblu { background: #f0f9ff; }
   article.stratide { background: #f2f3ff; }
   .heading { display: flex; align-items: center; flex-wrap: wrap; gap: .85rem 1.25rem; justify-content: space-between; }

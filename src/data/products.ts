@@ -23,6 +23,7 @@ interface Release {
 export type Product = ProductInfo & (
   | { id: 'zibblu'; release: Release; security: string; hosting: string }
   | { id: 'stratide' }
+  | { id: 'lock'; release: { version: string; installer: string; checksum: string; sha256: string } }
 );
 
 const repo = `${site.github}/Zibblu`;
@@ -37,6 +38,9 @@ function build(version: string, checksums = 'SHA256SUMS') {
 }
 const windows = build('0.1.20');
 const crossPlatform = build('0.1.16');
+
+const lockVersion = '1.3.1';
+const lockDownloads = `https://download.openurain.com/lock/windows/v${lockVersion}`;
 
 export const products: Product[] = [
   {
@@ -78,6 +82,27 @@ export const products: Product[] = [
       height: 900,
       compact: { src: '/images/showcase/stratide-compact.png', width: 960, height: 1612 },
       alt: 'Stratide dashboard showing a paper account balance and asset curve with synthetic data',
+    },
+  },
+  {
+    id: 'lock',
+    name: 'Lock 账本',
+    headline: ['Your JX3 collection.', 'Your cost per item.'],
+    tagline: 'Local JX3 cosmetic trade ledger',
+    summary: 'Track JX3 cosmetic purchases and sales on Windows. Compare what you paid with recent listings, even when you’re offline.',
+    icon: '/brand/lock.png',
+    artwork: {
+      src: '/images/showcase/lock.png',
+      width: 1280,
+      height: 800,
+      compact: { src: '/images/showcase/lock.png', width: 1280, height: 800 },
+      alt: 'Lock 账本 showing six sample JX3 holdings, their cost, lowest listings and 30-day reference values',
+    },
+    release: {
+      version: lockVersion,
+      installer: `${lockDownloads}/LockLedgerSetup-${lockVersion}.exe`,
+      checksum: `${lockDownloads}/SHA256SUMS.txt`,
+      sha256: 'd041917a0ace231c7d2b96620e1b8f9ae5e11517dce2043618d712745677d4a7',
     },
   },
 ];

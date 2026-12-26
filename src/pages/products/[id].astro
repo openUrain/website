@@ -1,5 +1,6 @@
 ---
 import Zibblu from '../../components/Zibblu.astro';
+import Lock from '../../components/Lock.astro';
 import Stratide from '../../components/Stratide.astro';
 import { productPath, products, type Product } from '../../data/products';
 import SiteLayout from '../../layouts/SiteLayout.astro';
@@ -13,6 +14,6 @@ const { id, name, summary } = product;
 ---
 <SiteLayout title={`${name} — ${product.tagline} | openUrain`} description={summary} pathname={productPath(id)} {product}>
   <main id="main-content" class={id} tabindex="-1">
-    {product.id === 'zibblu' ? <Zibblu {product} /> : <Stratide {product} />}
+    {product.id === 'zibblu' ? <Zibblu {product} /> : product.id === 'lock' ? <Lock {product} /> : <Stratide {product} />}
   </main>
 </SiteLayout>

@@ -1,0 +1,89 @@
+---
+import Arrow from './Arrow.astro';
+import ProductNav from './ProductNav.astro';
+import ProductArtwork from './ProductArtwork.astro';
+import type { Product } from '../data/products';
+
+interface Props { product: Extract<Product, { id: 'lock' }> }
+const { name, icon, headline, artwork, release } = Astro.props.product;
+const filename = `LockLedgerSetup-${release.version}.exe`;
+---
+<section class="detail" id="main" tabindex="-1" aria-labelledby="hero-title">
+  <div class="container">
+    <div class="heading">
+      <h1 id="hero-title">
+        <span class="product-name"><img src={icon} alt="" width="48" height="48" />{name}</span>
+        {headline[0]}<br /><span class="accent">{headline[1]}</span>
+      </h1>
+      <div class="lead">
+        <p>See what you paid for each JX3 cosmetic, what’s listed today and how much you’ve earned after fees.</p>
+        <a class="action" href="#download">Download for Windows <Arrow direction="down" /></a>
+      </div>
+    </div>
+    <ProductArtwork {artwork} />
+  </div>
+</section>
+<ProductNav {name} {icon} links={[['ledger','Ledger'],['market','Prices'],['download','Download']]} />
+<section class="container feature" id="ledger" tabindex="-1" aria-labelledby="ledger-title">
+  <div>
+    <h2 id="ledger-title">What’s still in your bag?</h2>
+    <p>Track purchases by character, server and batch. Record a sale to see how many items remain and what you earned after fees.</p>
+    <p>Your ledger stays on your PC. Keep recording trades offline and check the time of your last saved quote.</p>
+  </div>
+  <a class="enlarge" href="/images/showcase/lock-ledger.png">
+    <img src="/images/showcase/lock-ledger.png" loading="lazy" width="1280" height="800"
+      alt="Inventory grouped by character and server with example purchases and remaining quantities" />
+  </a>
+</section>
+<section id="market" tabindex="-1" aria-labelledby="price-title">
+  <div class="container feature">
+    <div>
+      <h2 id="price-title">How does today’s asking price compare?</h2>
+      <p>Compare the lowest listing with 30 days of price history. Counts for listings under review and items on sale appear separately. Snapshots refresh about once an hour.</p>
+      <p>The daily update uses 爱剑三 W records from the last 30 complete days in Beijing time. Individual sales are unverified. Dotted lines carry the previous price across gaps for display only.</p>
+    </div>
+    <a class="enlarge" href="/images/showcase/lock-market.png">
+      <img src="/images/showcase/lock-market.png" loading="lazy" width="840" height="752"
+        alt="A JX3 gift box with listing prices, a 30-day chart and the sample count for the selected day" />
+    </a>
+  </div>
+</section>
+<section id="download" class="container" tabindex="-1" aria-labelledby="download-title">
+  <div>
+    <h2 id="download-title">Download {name}</h2>
+    <p>Windows 10 / 11 · x64 · Simplified Chinese</p>
+    <p>Requires Microsoft Edge WebView2 Runtime.</p>
+    <a class="action" href={release.installer}>Download v{release.version} <Arrow direction="download" /></a>
+  </div>
+  <div class="verification">
+    <strong>{filename}</strong>
+    <p>This installer is unsigned. Before running it, compare the file’s SHA-256 hash with the value below.</p>
+    <a href={release.checksum}>SHA256SUMS.txt <Arrow direction="download" /></a>
+    <code>{release.sha256}</code>
+  </div>
+</section>
+
+<style>
+  .detail { background: linear-gradient(180deg, #fff 20%, #edf6ff); padding-block: var(--space); }
+  .heading, .feature, #download { display: grid; gap: 5%; align-items: center; }
+  .heading { grid-template-columns: 1.45fr 1fr; margin-bottom: clamp(2rem, 5vw, 4rem); }
+  .accent { color: var(--accent); }
+  .lead { align-self: end; }
+  .action { margin-top: 1.35rem; }
+  .feature, #download { padding-block: var(--space); grid-template-columns: 35% 60%; }
+  .feature img { width: 100%; border-radius: .65rem; box-shadow: 0 16px 56px -24px #102c5659, 0 0 0 1px #163c6514; }
+  .feature p, #download h2 + p { margin-top: 1.1rem; }
+  #market { background: var(--wash); }
+  #market .feature { grid-template-columns: 52% 43%; }
+  #market .enlarge { grid-row: 1; grid-column: 1; }
+  #download { grid-template-columns: 42% minmax(0, 1fr); }
+  .verification { display: grid; justify-items: start; gap: .7rem; }
+  .verification p { font-size: 1rem; max-width: 52ch; }
+  code { font: .9rem/1.65 ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
+  @media (max-width: 52rem) {
+    .heading, .feature, #market .feature, #download { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+    #market .enlarge { grid-row: auto; }
+    .heading { gap: 1.5rem; }
+    .detail h1 { font-size: clamp(1.86rem, 7.8vw, 3.65rem); }
+  }
+</style>
