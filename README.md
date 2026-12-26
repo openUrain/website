@@ -48,9 +48,7 @@ Astro 将品牌首页 `/`、产品目录 `/products`、产品详情 `/products/z
 
 ## Lock 账本下载入口
 
-主站使用 [产品页](https://openurain.com/products/lock)。先在主站预览核对版本、下载链接与校验值。主站生产页返回 200 且安装包与校验文件可匿名下载后，再启用 [独立站点的跳转](sites/lock/public/_redirects)。
-
-在 Pages 新建或复用 `lock-site`，连接 `openUrain/website`，生产分支 `main`，根目录为仓库根，框架选择 None，构建命令留空，输出目录 `sites/lock/public`。在独立项目绑定 `lock.openurain.com`。核对根路径与 `/index.html` 均以 301 指向主站产品页。独立项目不需要环境密钥。不要把这些规则复制到主站输出。
+[Lock 账本下载入口](https://lock.openurain.com) 由现有重定向规则指向 [主站产品页](https://openurain.com/products/lock)。主站发布后核对目标页返回 200，确认版本、安装包和 SHA-256 校验文件均可匿名访问。
 
 ## 品牌与产品资料
 
