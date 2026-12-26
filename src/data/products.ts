@@ -35,7 +35,7 @@ function build(version: string, checksums = 'SHA256SUMS') {
     file: (suffix: string) => `${assets}/Zibblu_${version}_${suffix}`,
   };
 }
-const windows = build('0.1.18', 'SHA256SUMS.windows');
+const windows = build('0.1.20');
 const crossPlatform = build('0.1.16');
 
 export const products: Product[] = [
