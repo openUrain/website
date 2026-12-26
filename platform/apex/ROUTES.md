@@ -1,7 +1,7 @@
 # 主域 Account 正式路由
 
 官网由 Cloudflare Pages 提供静态资源。账户入口是 [openurain.com/account](https://openurain.com/account)。
-生产 issuer 为 `https://openurain.com`。登录、邀请注册、验证、找回、改密和退出均在该域名进行。
+生产 issuer 为 `https://openurain.com`。登录、注册、验证、找回、改密和退出均在该域名进行。
 
 ## 路由与构建
 
@@ -19,13 +19,21 @@ Pages 仅发布根目录的 `dist/`。以下 [Worker Routes](https://developers.
 - 账户 Worker 先校验路径，再从 `ASSETS` 读取 `platform/apex/dist/account/`。业务请求经 `APEX_BFF_ORIGIN` 访问私网服务，`APEX_ACCOUNT_ISSUER_MODE` 为 `apex`。身份 Worker 经 `APEX_AUTHORITY_ORIGIN` 和 `APEX_OIDC_MACHINE_ORIGIN` 分离浏览器与令牌请求。VPC Service 使用双向 TLS、完整证书和主机名校验。禁止公网回退。
 - 两个 Worker 都关闭 workers.dev、预览 URL、调用日志和追踪。示例配置默认关闭，实际绑定和密钥由部署环境管理。部署前对照当前生效版本核对绑定并执行 `wrangler deploy --dry-run`。不要直接将历史候选配置发布到现网。
 
-## 第三方登录（候选，默认关闭）
+## 同源验证与回跳
 
-现有 `/ui/v2/login/*` 包含登录服务的 `POST /ui/v2/login/social/start` 与 `GET /ui/v2/login/social/callback`。候选需另将 `openurain.com/idps/callback*` 指向同一身份 Worker：星号仅为携带查询参数，Worker 严格接受 `GET /idps/callback`，交给私网身份代理而非登录 UI。不扩大至 `/idps/*`。
+沿用身份 Worker 的 `/ui/v2/login/*` 路由和绑定。私网代理和 Login V2 必须同步允许 `/ui/v2/login/altcha/` 下的四个精确 GET 文件 `widget.js`、`widget.css`、`zh-cn.js`、`pbkdf2.js` 以及签名的 `POST challenge`。均无查询。不要把目录作为开放代理。保留主域 CSP、CSRF、来源签名、Cookie 路径和原机器接口隔离。
+
+登录、注册、重发、找回、挑战、第三方起止及登录回调统一到同一个 Login V2 写实例，避免跨进程丢失挑战签名、浏览器事务或回跳票据。保留原绑定、版本和发信账本。先准备私网目标和代理，再成对切换身份 Worker 与登录实例，回退时同时恢复。核对 `APEX_ENROLLMENT_UI_ENABLED` 与 Account 公开注册策略。账户服务已登录时直接回到官网，自动继续失败时才显示手动表单。应用回调保持原来的客户端、state 和 PKCE 校验。
+
+## 第三方登录（独立开关，默认关闭）
+
+公开模式使用正式 `identity-route.mjs`，由 Account 的 `ACCOUNT_SOCIAL_LOGIN_ENABLED` 明确启用，并关闭所有单账号试点开关。按原应用逐一核对客户端 ID 和回调。尚未独立验证的 Google 或 GitHub 配置保持关闭。首次需要本地密码时，仅签名的 `POST /ui/v2/login/login` 携带唯一合法的 `social_proof` 才能额外转发事务 Cookie，此响应仅允许清除该事务。身份绑定及账户授权继续由 Account 决定。
+
+现有 `/ui/v2/login/*` 包含登录服务的 `POST /ui/v2/login/social/start` 与 `GET /ui/v2/login/social/callback`。启用时另将 `openurain.com/idps/callback*` 指向同一身份 Worker：星号仅为携带查询参数，Worker 严格接受 `GET /idps/callback`，交给私网身份代理而非登录 UI。不扩大至 `/idps/*`。
 
 在隔离环境核对身份代理实际发出的 provider `redirect_uri`、两次回跳、浏览器事务 Cookie 和原应用回跳后，再考虑配置提供方。仅在本次验收所用的 Worker 和私网代理中将 `APEX_SOCIAL_LOGIN_ENABLED` 设为 `1`。不记录回跳查询、Cookie 或令牌。关闭开关即恢复既有登录行为，现有回调不变。
 
-单账号试点由 `social-pilot.mjs` 的 `socialPilot(current)` 包装已核验的现网身份 Worker。保留原有绑定、限流、私网连接、兼容日期和既有处理程序。使用受限绑定 `APEX_SOCIAL_PILOT_IP` 和开关 `APEX_SOCIAL_LOGIN_ENABLED`，安全页还依赖 `APEX_SECURITY_UI_ENABLED`。验收 IP 必须来自边缘直连请求。首次登录从官网直接选择 Google 或 GitHub，Account 核实提供方身份和唯一已验证邮箱后继续登录同一用户 ID，无需先登录安全页。试点请求转发到私网前才添加 `X-OpenUrain-Social-Pilot`，不得从浏览器透传。普通回跳和密码提交始终交给原处理程序。回退时恢复原版本并撤销单独的回调路由。
+只保留用于隔离验收与回退的单账号试点由 `social-pilot.mjs` 的 `socialPilot(current)` 包装已核验的现网身份 Worker。保留原有绑定、限流、私网连接、兼容日期和既有处理程序。使用受限绑定 `APEX_SOCIAL_PILOT_IP` 和开关 `APEX_SOCIAL_LOGIN_ENABLED`，安全页还依赖 `APEX_SECURITY_UI_ENABLED`。验收 IP 必须来自边缘直连请求。首次登录从官网直接选择 Google 或 GitHub，Account 核实提供方身份和唯一已验证邮箱后继续登录同一用户 ID，无需先登录安全页。试点请求转发到私网前才添加 `X-OpenUrain-Social-Pilot`，不得从浏览器透传。普通回跳和密码提交始终交给原处理程序。回退时恢复原版本并撤销单独的回调路由。
 
 ## 认证与限流
 

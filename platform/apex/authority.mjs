@@ -47,6 +47,8 @@ const entries=new Map([
   [LOGIN+'/register',{GET:new Set(['authRequest']),POST:new Set()}],
   [LOGIN+'/verify-email',{GET:new Set(['authRequest']),POST:new Set()}],
   [LOGIN+'/resend-verification',{POST:new Set()}],
+  [LOGIN+'/altcha/challenge',{POST:new Set()}],
+  ...['widget.css','widget.js','pbkdf2.js','zh-cn.js'].map(name=>[LOGIN+'/altcha/'+name,{GET:new Set()}]),
   [DISCOVERY,{GET:new Set()}],
   [JWKS,{GET:new Set()}],
   [AUTHORIZE,{GET:authorizing}],
@@ -81,12 +83,12 @@ function filteredQuery(source,allow) {
   }
   return q.toString();
 }
-function requestCookies(value,path) {
+function requestCookies(value,path,linking) {
   const kept=[];
   for(const piece of (value||'').split(';').map(x=>x.trim())){
     const i=piece.indexOf('=');
     const name=piece.slice(0,i), v=piece.slice(i+1);
-    if(i>0 && name===socialCookie && (path===socialStart||path===socialCallback)){
+    if(i>0 && name===socialCookie && (path===socialStart||path===socialCallback||linking)){
       if(!socialCookieValue(v))throw Error('invalid social cookie');
       keepCookie(piece,kept);
     }else if(i>0 && cookiePaths.has(name) && cookieValue.test(v))keepCookie(piece,kept);
@@ -98,10 +100,10 @@ function keepCookie(piece,target) {
   if(target.some(x=>x.startsWith(name+'=')))throw Error('duplicate authority cookie');
   target.push(piece);
 }
-function validateCookie(value,route) {
+function validateCookie(value,route,linking) {
   const [pair,...attrs]=value.split(';').map(x=>x.trim());
   const pos=pair.indexOf('='), name=pair.slice(0,pos), transaction=name===socialCookie;
-  const path=transaction&&(route===socialStart||route===socialCallback)?'/':cookiePaths.get(name);
+  const path=transaction&&(route===socialStart||route===socialCallback||linking)?'/':cookiePaths.get(name);
   if(pos<=0||!path||!cookieValue.test(pair.slice(pos+1)))throw Error('unknown authority cookie');
   const supplied=new Map();
   for(const attr of attrs){
@@ -112,6 +114,7 @@ function validateCookie(value,route) {
   if(supplied.size!==5 || supplied.get('path')!==path || supplied.get('secure')!=='' ||
      supplied.get('httponly')!=='' || supplied.get('samesite')?.toLowerCase()!=='lax' ||
      !/^[0-9]{1,4}$/.test(supplied.get('max-age')||'') || +supplied.get('max-age')>7200)throw Error('cookie boundary');
+  if(transaction&&linking&&supplied.get('max-age')!=='0')throw Error('unexpected social cookie write');
   if(transaction&&!socialCookieValue(pair.slice(pos+1),supplied.get('max-age')))throw Error('social cookie boundary');
 }
 function matchAuthorize(clientId,callback,env) {
@@ -187,7 +190,7 @@ function nativeBody(path,bytes,env) {
     return false;
   }catch{return false;}
 }
-function relay(response,path,method,env) {
+function relay(response,path,method,env,linking) {
   const status=response.status;
   if(status===202){
     // Login V2 cannot yet confirm mail delivery. Preserve the cooldown and retry guidance.
@@ -219,9 +222,9 @@ function relay(response,path,method,env) {
         continue; // Deliberately never store or forward this vendor cookie.
       }
       if(!isLogin(path))throw Error('unexpected protocol cookie');
-      if(isSocialRoute(path)&&seenCookies.has(pair.slice(0,pos)))throw Error('duplicate social cookie');
+      if((isSocialRoute(path)||linking)&&seenCookies.has(pair.slice(0,pos)))throw Error('duplicate social cookie');
       seenCookies.add(pair.slice(0,pos));
-      validateCookie(cookie,path);
+      validateCookie(cookie,path,linking);
       headers.append('set-cookie',cookie);
     }
   }
@@ -246,16 +249,14 @@ export async function forwardAuthority(request,env,{trustedIngress,ingressVerifi
   const machine=isMachine(url.pathname);
   const binding=env?.[machine?machineBinding:authorityBinding];
   if(env?.APEX_AUTHORITY_ENABLED!=='1'||!binding?.fetch)return responseFailure(503);
-  let query,cookies;
-  try { query=isSocialRoute(url.pathname)?socialQuery(url.pathname,url):filteredQuery(url,route[request.method]);
-    cookies=isLogin(url.pathname)?requestCookies(request.headers.get('cookie'),url.pathname):''; }
+  let query,linking=false;
+  try { query=isSocialRoute(url.pathname)?socialQuery(url.pathname,url):filteredQuery(url,route[request.method]); }
   catch { return responseFailure(400); }
   try { if(url.pathname===AUTHORIZE&&!verifiedAuthorize(query,env))return responseFailure(400); }
   catch { return responseFailure(503); }
   if(url.pathname===LOGIN+'/callback'&&!new URLSearchParams(query).has('ticket'))return responseFailure(400);
   const headers=new Headers();
   for(const key of allowedOwnHeaders)if(request.headers.has(key))headers.set(key,request.headers.get(key));
-  if(cookies)headers.set('cookie',cookies);
   async function attachIngress(proofBody){
     const facts={method:request.method,path:url.pathname,body:proofBody};
     let marker=trustedIngress;
@@ -289,16 +290,27 @@ export async function forwardAuthority(request,env,{trustedIngress,ingressVerifi
     if(Number(request.headers.get('content-length'))>MAX_BODY)return responseFailure(413);
     try {body=await boundedBody(request.body,MAX_BODY);} catch {return responseFailure(413);}
     if(!body.byteLength)return responseFailure(400);
+    if(url.pathname===LOGIN+'/login'&&env.APEX_SOCIAL_LOGIN_ENABLED==='1'){
+      const proofs=new URLSearchParams(new TextDecoder().decode(body)).getAll('social_proof');
+      if(proofs.length>1||proofs.length===1&&!socialCookieValue(proofs[0]))return responseFailure(400);
+      linking=proofs.length===1;
+    }
     if(isLogin(url.pathname)){
       try {if(!await attachIngress(body))return responseFailure(503);}
       catch{return responseFailure(503);}
     }
     if(!isLogin(url.pathname)&&(origin!==null||site!==null||!nativeBody(url.pathname,body,env)))return responseFailure(400);
   }
+  if(isLogin(url.pathname)){
+    try {
+      const cookies=requestCookies(request.headers.get('cookie'),url.pathname,linking);
+      if(cookies)headers.set('cookie',cookies);
+    }catch{return responseFailure(400);}
+  }
   try {
     const target=new URL(machine?machineOrigin:authorityOrigin);
     target.pathname=url.pathname;target.search=query;
     return relay(await binding.fetch(new Request(target,{method:request.method,headers,body,
-      redirect:'manual',signal:AbortSignal.timeout(15000)})),url.pathname,request.method,env);
+      redirect:'manual',signal:AbortSignal.timeout(15000)})),url.pathname,request.method,env,linking);
   } catch { return responseFailure(503); }
 }

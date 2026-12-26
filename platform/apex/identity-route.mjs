@@ -60,8 +60,11 @@ const entry = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
   }
   try {
     const get=path=>fetch(path,{cache:'no-store',credentials:'same-origin',mode:'same-origin',redirect:'error',signal:AbortSignal.timeout(8000)});
-    const presence=await get('/account/presence');
-    if(presence.ok && (await presence.json()).signedIn===true){location.replace('/');return;}
+    // Presence is a hint. A missing hint must not interrupt login or create a second POST.
+    try {
+      const presence=await get('/account/presence');
+      if(presence.ok && (await presence.json()).signedIn===true){location.replace('/');return;}
+    } catch { /* Continue through the normal Account session gate. */ }
     // Only take the CSRF field from the existing Account form. Never copy its DOM or a target URL.
     const challenge=await get('/account');
     if(challenge.ok){
