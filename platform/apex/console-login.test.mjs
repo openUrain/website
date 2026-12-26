@@ -99,7 +99,7 @@ test('direct /login uses website flow, reload continues only the current history
   assert.match(html, /<form[^>]+method="post" action="\/account\/login"/);
   assert.doesNotMatch(html, /sessionStorage|继续登录/);
   for(const [ref,signedIn,token,destination] of [
-    [null,true,null,'/'],[null,false,'a'.repeat(64),'POST'],
+    [null,true,null,'/'],[null,false,'a'.repeat(64),'POST'],[null,undefined,'a'.repeat(64),'POST'],
     ['tab_A',false,null,'/ui/v2/login/login?authRequest=tab_A'],
     ['tab_B',true,null,'/ui/v2/login/login?authRequest=tab_B'],
     ['https://example.invalid',false,'bad','/account'],[null,false,null,'/account'],
@@ -111,6 +111,7 @@ test('direct /login uses website flow, reload continues only the current history
       DOMParser:class {parseFromString(){return {querySelector:()=>token?{value:token}:null}}},
       fetch:async(path,options)=>{
         visits.push([path,options.credentials,options.redirect,options.cache]);
+        if(path==='/account/presence'&&signedIn===undefined)throw Error('presence unavailable');
         return path==='/account/presence'?Response.json({signedIn}):new Response('fixture');
       }});
     assert.deepEqual(actions,[destination]);

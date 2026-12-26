@@ -295,7 +295,14 @@ test('social step-up receipt stays inside the signed start and broker-return log
   const brokerCallback=await forwardAuthority(req(broker+'?state=fixture&code=fixture',{headers:{cookie:receipt}}),env);
   const passwordPage=await forwardAuthority(req('/ui/v2/login/login?authRequest=fixture',{headers:{cookie:receipt}}),env);
   assert.deepEqual([auth.status,callback.status,brokerCallback.status,passwordPage.status],[200,200,200,200]);
-  assert.deepEqual(states,[[start,'__Host-ou_csrf=fixture; '+receipt],[settle,receipt],[broker,null],['/ui/v2/login/login',null]]);
+  const login='/ui/v2/login/login';
+  const post=form=>forwardAuthority(req(login,{method:'POST',headers:{origin:apexOrigin,
+    'content-type':'application/x-www-form-urlencoded',cookie:receipt},body:'csrf_token=fixture'+form}),env,{signIngress});
+  assert.equal((await post('')).status,200);
+  assert.equal((await post('&social_proof='+tx)).status,200);
+  assert.equal((await post('&social_proof='+tx+'&social_proof='+tx)).status,400);
+  assert.deepEqual(states,[[start,'__Host-ou_csrf=fixture; '+receipt],[settle,receipt],[broker,null],
+    [login,null],[login,null],[login,receipt]]);
   assert.equal((await forwardAuthority(req(start,{method:'POST',headers:{origin:apexOrigin,
     'content-type':'application/x-www-form-urlencoded',cookie:receipt+'; '+receipt},body:'csrf_token=fixture&social_totp=000000'}),env,{signIngress})).status,400);
 });
