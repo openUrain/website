@@ -3,7 +3,7 @@ import ProductNav from './ProductNav.astro';
 import SetupDiagram from './SetupDiagram.astro';
 import Arrow from './Arrow.astro';
 import ProductArtwork from './ProductArtwork.astro';
-import type { Product } from '../data/products';
+import { weeklyAiAllowance, type Product } from '../data/products';
 
 interface Props { product: Extract<Product, { id: 'stratide' }> }
 const { name, icon, headline, artwork } = Astro.props.product;
@@ -33,7 +33,7 @@ const records = [
         {headline[0]}<br /><span>{headline[1]}</span>
       </h1>
       <div>
-        <p>Test strategies on Windows or in the cloud with simulated funds. No broker connection.</p>
+        <p>Test strategies with simulated funds. No broker connection.</p>
         <a class="action" href="https://github.com/openUrain/Stratide/releases/download/v0.4.0/Stratide-Setup-0.4.0-x64.exe">Download for Windows <Arrow direction="down" /></a>
       </div>
     </div>
@@ -48,11 +48,12 @@ const records = [
 <section class="container study" id="research" tabindex="-1" aria-labelledby="research-title">
   <div>
     <h2 id="research-title">What did each trade cost?</h2>
-    <p>Replay past markets to study a strategy and review its costs. Research reports can’t activate strategies or place orders.</p>
+    <p>This draft from an earlier Windows version asks for a local replay to check trading fees and cash balances. Research reports can’t activate strategies or place orders.</p>
+    <p>{weeklyAiAllowance}</p>
   </div>
   <figure>
     <img src="/images/showcase/stratide-research.png" width="1240" height="948" loading="lazy"
-      alt="A draft research question about fees and cash balances in a historical replay" />
+      alt="An earlier Windows version showing a local replay request and the daily and monthly budgets used at the time" />
   </figure>
 </section>
 
@@ -109,13 +110,13 @@ const records = [
       <div>
         <SetupDiagram />
         <h3>Windows PC</h3>
-        <p>Install Stratide on Windows to keep the simulation and its ledger on your PC.</p>
+        <p>In the local Windows version shown here, the simulation and its ledger stay on your PC.</p>
       </div>
       <div>
         <SetupDiagram cloud />
         <h3>Stratide Cloud</h3>
         <p>If you have the Windows cloud terminal, sign in with your openUrain account. You get your own paper ledger.</p>
-        <p>AI research and Modal computing each require separate approval.</p>
+        <p>AI research and Modal computing each require separate approval. These services may receive approved data and charge fees.</p>
       </div>
     </div>
   </div>

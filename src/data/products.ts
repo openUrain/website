@@ -38,6 +38,8 @@ function build(version: string, checksums = 'SHA256SUMS') {
 const windows = build('0.1.20');
 const crossPlatform = build('0.1.16');
 
+export const weeklyAiAllowance = 'In supported versions, Stratide and Zibblu share your openUrain account’s weekly AI allowance. Both apps show the percentage left as a whole number. You’ll see 0% only when none is available.';
+
 export const products: Product[] = [
   {
     id: 'zibblu',
@@ -70,7 +72,7 @@ export const products: Product[] = [
     name: 'Stratide',
     headline: ['A-share research.', 'Paper trading only.'],
     tagline: 'A-share research and paper trading',
-    summary: 'Test A-share strategies with simulated funds on Windows or in the cloud. No broker connection.',
+    summary: 'Test A-share strategies with simulated funds. Explore a local replay from an earlier Windows version. No broker connection.',
     icon: '/brand/stratide.png',
     artwork: {
       src: '/images/showcase/stratide.png',

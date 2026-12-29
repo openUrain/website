@@ -3,7 +3,7 @@ import Flight from './Flight.astro';
 import Arrow from './Arrow.astro';
 import ProductNav from './ProductNav.astro';
 import ProductArtwork from './ProductArtwork.astro';
-import type { Product } from '../data/products';
+import { weeklyAiAllowance, type Product } from '../data/products';
 
 interface Props { product: Extract<Product, { id: 'zibblu' }> }
 const { name, icon, headline, artwork, release, hosting, security } = Astro.props.product;
@@ -66,6 +66,7 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
     <h2 id="ai-title">What can your AI assistant read?</h2>
     <p>On Windows, asking AI in a regular chat lets it search that chat. Searching another chat needs your approval.</p>
     <p>In Zibblu Assistant, you choose which chats to attach. Your provider may receive relevant messages and files. Fees may apply.</p>
+    <p>{weeklyAiAllowance}</p>
     <p>On supported models, the magnifying glass searches the web using only your next question. Use the gauge to adjust reasoning effort.</p>
   </div>
   <img src="/images/showcase/zibblu-assistant.png" width="960" height="960" loading="lazy"
