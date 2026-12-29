@@ -136,6 +136,10 @@ export function createHandler({flow,store,accounts,refresh,preview = false}) {
       accounts.revokeOthers?.(session);
       return redirect('/account/sessions?message=revoked');
     }
+    // Profile writes take their identity exclusively from the website session.
+    // Accept one value and the CSRF field, including for multipart uploads.
+    const field = up ? 'avatar' : 'name';
+    if([...form.keys()].length!==2 || form.getAll(field).length!==1) return fail(400);
     if(path==='/account/profile') {
       const name = form.get('name');
       if(typeof name !== 'string' || !name.trim() || Array.from(name.trim()).length>80 || /\p{Cc}/u.test(name)) return redirect('/account?message=invalid');

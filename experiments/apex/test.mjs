@@ -70,6 +70,37 @@ test('Presence exposes only a boolean, identity checked online, nickname update 
   assert.deepEqual(await (await presence()).json(),{signedIn:false});
   assert.equal((await submit(apex,session.csrf)).status,403);
 });
+test('Profile forms only accept a single value for the signed-in website account',async()=>{
+  const {flow,store}=setup();
+  const cookie=await store.create('self',300,'desktop');
+  const {csrf}=await store.session(cookie);
+  const writes=[];
+  const handler=createHandler({flow,store,accounts:{
+    active:()=>true,
+    edit:session=>writes.push(['name',session.subject]),
+    upload:session=>{writes.push(['avatar',session.subject]);return true;},
+  }});
+  async function post(field,extra,origin=apex) {
+    const photo=field==='avatar';
+    const body=photo?new FormData():new URLSearchParams();
+    body.append('csrf',csrf);
+    body.append(field,photo?new File(['example'],'avatar.png',{type:'image/png'}):'云');
+    if(extra)body.append(extra,'ignored');
+    const form=new Request(apex+'/account/'+(photo?'avatar':'profile'),{
+      method:'POST',headers:{origin,cookie:'__Host-urain='+cookie},body,
+    });
+    const bytes=await form.arrayBuffer();
+    form.headers.set('content-length',String(bytes.byteLength));
+    return handler(new Request(form.url,{method:'POST',headers:form.headers,body:bytes}));
+  }
+  for(const field of ['name','avatar']) {
+    assert.equal((await post(field,null,'https://product.invalid')).status,403);
+    for(const extra of ['sub','product',field])assert.equal((await post(field,extra)).status,400);
+  }
+  assert.deepEqual(writes,[]);
+  for(const field of ['name','avatar'])assert.equal((await post(field)).status,303);
+  assert.deepEqual(writes,[['name','self'],['avatar','self']]);
+});
 test('Unavailable profile actions and avatar removal are not advertised',()=>{
   const body=signedIn({path:'/account',session:{csrf:opaque()},profile:{name:'User',email:'u@example.test',verified:true}});
   assert.doesNotMatch(body,/更换头像|移除头像|编辑昵称/);
