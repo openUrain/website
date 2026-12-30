@@ -162,7 +162,8 @@ body:has(.product-nav) .site-header { position: relative; }
   border-bottom: 1px solid var(--rule);
 }
 .zibblu .illustration > div { width: 72%; }
-.stratide .illustration svg { width: 88%; margin: 0; }
+.stratide .illustration a { width: min(88%, 20rem); }
+.stratide .illustration img { border-radius: .5rem; box-shadow: 0 10px 25px -9px #19488138; }
 .preview { display: flex; flex-direction: column; justify-content: space-between; gap: 1.5rem; color: var(--ink); }
 .preview-copy { display: grid; justify-items: start; gap: .8rem; }
 .preview :is(h2, h3) { font-size: clamp(1.65rem, 2.5vw, 2rem); }

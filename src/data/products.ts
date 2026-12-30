@@ -22,7 +22,7 @@ interface Release {
 
 export type Product = ProductInfo & (
   | { id: 'zibblu'; release: Release; security: string; hosting: string }
-  | { id: 'stratide' }
+  | { id: 'stratide'; dashboard: string; windows: { version: string; url: string } }
 );
 
 const repo = `${site.github}/Zibblu`;
@@ -37,6 +37,7 @@ function build(version: string, checksums = 'SHA256SUMS') {
 }
 const windows = build('0.1.20');
 const crossPlatform = build('0.1.16');
+const stratideVersion = '0.4.0';
 
 export const weeklyAiAllowance = 'In supported versions, Stratide and Zibblu share your openUrain account’s weekly AI allowance. Both apps show the percentage left as a whole number. You’ll see 0% only when none is available.';
 
@@ -72,14 +73,19 @@ export const products: Product[] = [
     name: 'Stratide',
     headline: ['A-share research.', 'Paper trading only.'],
     tagline: 'A-share research and paper trading',
-    summary: 'Test A-share strategies with simulated funds. Explore a local replay from an earlier Windows version. No broker connection.',
+    summary: 'Test A-share strategies with simulated funds. Track holdings, trades and fees on the web or on Windows.',
+    dashboard: 'https://stratide.openurain.com/',
+    windows: {
+      version: `v${stratideVersion}`,
+      url: `${site.github}/Stratide/releases/download/v${stratideVersion}/Stratide-Setup-${stratideVersion}-x64.exe`,
+    },
     icon: '/brand/stratide.png',
     artwork: {
       src: '/images/showcase/stratide.png',
-      width: 1440,
-      height: 900,
-      compact: { src: '/images/showcase/stratide-compact.png', width: 960, height: 1612 },
-      alt: 'Stratide dashboard showing a paper account balance and asset curve with synthetic data',
+      width: 2880,
+      height: 1800,
+      compact: { src: '/images/showcase/stratide-compact.png', width: 780, height: 1688 },
+      alt: 'Stratide Web Dashboard with a sample equity curve and a breakdown of holdings, available cash and reserved cash',
     },
   },
 ];

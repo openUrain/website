@@ -1,6 +1,6 @@
 ---
 import Flight from './Flight.astro';
-import SetupDiagram from './SetupDiagram.astro';
+import ProductAction from './ProductAction.astro';
 import { productPath, type Product } from '../data/products';
 
 interface Props {
@@ -16,11 +16,13 @@ const { id, name, icon, summary } = product;
       <a href={productPath(id)}><img src={icon} alt="" width="48" height="48" />{name}</a>
     </h2>
     <p>{summary}</p>
-    {id === 'zibblu'
-      ? <a class="action" href={productPath(id) + '#download'}>Download {name}</a>
-      : <a class="action" href={productPath(id) + '#research'}>Explore research</a>}
+    <ProductAction {id} />
   </div>
   <div class="illustration">
-    {id === 'zibblu' ? <Flight /> : <SetupDiagram />}
+    {id === 'zibblu' ? <Flight /> : (
+      <a href={productPath(id)} aria-label={`${name} overview`}>
+        <img src={product.artwork.src} width={product.artwork.width} height={product.artwork.height} alt={product.artwork.alt} />
+      </a>
+    )}
   </div>
 </article>

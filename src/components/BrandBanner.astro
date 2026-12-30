@@ -1,5 +1,6 @@
 ---
 import { products, productPath } from '../data/products';
+import ProductAction from './ProductAction.astro';
 ---
 <section class="sky" aria-labelledby="name">
   <svg class="ribbons" viewBox="0 0 1440 520" preserveAspectRatio="none" aria-hidden="true">
@@ -47,7 +48,7 @@ import { products, productPath } from '../data/products';
       <img src="/images/openurain-cap.webp" width="1120" height="1120" alt="" fetchpriority="high" />
     </span><span>rain</span>
   </h1>
-  <p>Messaging and market research tools <br />you can run on your own hardware.</p>
+  <p>Messaging and file sharing with Zibblu. <br />A-share research and paper trading with Stratide.</p>
   <button class="motion" type="button" aria-label="Pause animation" hidden>
     <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
       <path d="M4 3h3.5v12H4zm6.5 0H14v12h-3.5z" />
@@ -56,18 +57,16 @@ import { products, productPath } from '../data/products';
   </button>
 </section>
 <section id="products" aria-label="Our products">
-  {products.map(({id, name, icon, summary, artwork, ...details}) => (
+  {products.map(({id, name, icon, summary, artwork}) => (
     <article class={id}>
       <div class="heading">
         <h2><a href={productPath(id)}><img src={icon} alt="" width="66" height="66" />{name}</a></h2>
-        <a class="action" href={productPath(id) + (id === 'zibblu' ? '#download' : '#research')}>
-          {'release' in details ? `Download ${name}` : 'Explore research'}
-        </a>
+        <ProductAction {id} />
       </div>
       <p>{summary}</p>
-      <a class="screen" href={productPath(id)} aria-label={`Explore ${name}`}>
+      <a class="screen" href={productPath(id)} aria-label={`${name} overview`}>
         <picture>
-          {id === 'zibblu' && <source media="(max-width: 32rem)" srcset={artwork.compact.src} width={artwork.compact.width} height={artwork.compact.height} />}
+          <source media="(max-width: 32rem)" srcset={artwork.compact.src} width={artwork.compact.width} height={artwork.compact.height} />
           <img src={artwork.src} alt={artwork.alt} width={artwork.width} height={artwork.height} />
         </picture>
       </a>
@@ -170,12 +169,15 @@ import { products, productPath } from '../data/products';
   h2 { font-size: clamp(2.2rem, 4vw, 5rem); font-weight: 660; letter-spacing: -.055em; }
   h2 a { display: flex; align-items: center; gap: .28em; color: inherit; font-weight: inherit; }
   h2 img { width: 1.05em; border-radius: 25%; }
-  .action { background: #111e36; min-height: 46px; border-radius: 2rem; padding: .68rem 1.3rem; font-size: .95rem; }
-  .action:hover { background: #0756cf; }
+  .heading :global(.action) { background: #111e36; min-height: 46px; border-radius: 2rem; padding: .68rem 1.3rem; font-size: .95rem; }
+  .heading :global(.action:hover) { background: #0756cf; }
   article p { line-height: 1.45; max-width: 40ch; color: #283850; margin: 1.2rem 0 2.4rem; }
   .screen { display: block; border-radius: 15px 15px 0 0; box-shadow: 0 24px 60px -18px #1b305b55; }
   .screen img { width: 100%; border-radius: inherit; }
-  .screen picture { display: block; aspect-ratio: 1.86; overflow: hidden; border-radius: inherit; }
+  .screen picture { display: block; aspect-ratio: 1.6; overflow: hidden; border-radius: inherit; }
+  @media (min-width: 52.01rem) {
+    article { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
+  }
   @media (prefers-reduced-motion: no-preference) {
     [data-motion] .veil { animation: float-back 15s ease-in-out -5s infinite alternate; }
     [data-motion] .sweep { animation: float-front 10s ease-in-out -4s infinite alternate; }
@@ -202,7 +204,7 @@ import { products, productPath } from '../data/products';
   }
   @media (max-width: 68rem) {
     article { padding-inline: 3vw; }
-    .action { font-size: .875rem; padding-inline: .9rem; }
+    .heading :global(.action) { font-size: .875rem; padding-inline: .9rem; }
     h2 { font-size: 3.9vw; }
   }
   @media (max-width: 52rem) {
@@ -216,13 +218,10 @@ import { products, productPath } from '../data/products';
     h2 { font-size: clamp(1.75rem, 7.2vw, 3rem); }
     article p { margin: 1rem 0 1.65rem; }
     .heading { gap: .7rem; }
-    .screen picture { aspect-ratio: 1.5; }
-  }
-  @media (max-width: 32rem) {
-    .zibblu .screen picture { aspect-ratio: 960 / 1524; }
+    .screen picture { aspect-ratio: auto; }
   }
   @media (max-width: 23rem) {
     article { padding-inline: 4.5vw; }
-    .action { padding-inline: .75rem; font-size: .8rem; }
+    .heading :global(.action) { padding-inline: .75rem; font-size: .8rem; }
   }
 </style>

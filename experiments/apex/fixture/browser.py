@@ -49,7 +49,7 @@ def enter(c,w):
             receipts.append(path)
     page.on('response',navigation)
     page.goto(site)
-    expect(page.get_by_role('link', name='Explore research')).to_be_visible()
+    expect(page.get_by_role('link', name='Explore Stratide')).to_be_visible()
     expect(page.locator('a[href="/products/zibblu#download"]')).to_be_visible()
     # A direct visit keeps a keyboard-accessible native fallback.
     page.goto(site+'/account')
@@ -91,15 +91,36 @@ def check_product_pages(c,w):
     page=c.new_page()
     page.goto(site+'/products/zibblu')
     release=page.locator('#download')
-    for platform,version in [('Windows','0.1.18'),('Linux','0.1.16'),('Android','0.1.16'),('iOS','0.1.16')]:
+    for platform,version in [('Windows','0.1.20'),('Linux','0.1.16'),('Android','0.1.16'),('iOS','0.1.16')]:
         row=release.get_by_role('listitem').filter(has_text=platform)
         expect(row).to_contain_text('v'+version)
         link=row.get_by_role('link').get_attribute('href')
         assert link.startswith('https://github.com/openUrain/Zibblu/releases/download/v'+version+'/Zibblu_'+version+'_')
-    for suffix in ('v0.1.18/SHA256SUMS.windows','v0.1.16/SHA256SUMS'):
+    for suffix in ('v0.1.20/SHA256SUMS','v0.1.16/SHA256SUMS'):
         expect(release.locator('a[href$="'+suffix+'"]')).to_have_count(1)
     check_layout(page)
-    page.goto(site+'/products/stratide')
+    for path in ['/', '/products']:
+        page.goto(site+path)
+        explore=page.get_by_role('link',name='Explore Stratide',exact=True)
+        expect(explore).to_have_attribute('href','/products/stratide')
+        for visit in range(2):
+            explore.click()
+            expect(page).to_have_url(site+'/products/stratide')
+            check_layout(page)
+            assert page.evaluate('scrollY')==0
+            if visit==0:
+                page.locator('#research').scroll_into_view_if_needed()
+                assert page.evaluate('scrollY')>0
+                page.go_back()
+    windows=page.get_by_role('link',name='Download for Windows')
+    web=page.get_by_role('link',name='Web Dashboard',exact=True)
+    expect(windows).to_have_attribute('href','https://github.com/openUrain/Stratide/releases/download/v0.4.0/Stratide-Setup-0.4.0-x64.exe')
+    expect(web).to_have_attribute('href','https://stratide.openurain.com/')
+    left,right=windows.bounding_box(),web.bounding_box()
+    assert left['y']==right['y'] and left['x']+left['width']<=right['x']
+    hero=page.locator('.screen img')
+    hero.evaluate('img=>img.decode()')
+    assert hero.evaluate('img=>img.currentSrc').endswith('stratide-compact.png' if w<=704 else 'stratide.png')
     section=page.locator('#deployment')
     expect(section).to_contain_text('openUrain account')
     expect(section).to_contain_text('your own paper ledger')
