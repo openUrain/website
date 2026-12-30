@@ -61,7 +61,7 @@ import ProductAction from './ProductAction.astro';
     <article class={id}>
       <div class="heading">
         <h2><a href={productPath(id)}><img src={icon} alt="" width="66" height="66" />{name}</a></h2>
-        <ProductAction {id} />
+        <ProductAction {id} {name} />
       </div>
       <p>{summary}</p>
       <a class="screen" href={productPath(id)} aria-label={`${name} overview`}>
