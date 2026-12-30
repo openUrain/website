@@ -9,7 +9,7 @@
   @media (min-width: 58rem) and (hover: hover) and (pointer: fine) {
     .illustration > * { transition: transform .4s cubic-bezier(.2,.75,.3,1); }
     .catalog .zibblu:is(:hover, :focus-visible) .illustration > div { transform: translate(3%, -3%) rotate(-2deg); }
-    .catalog .stratide:is(:hover, :focus-visible) .illustration > svg { transform: translateY(-6px); }
+    .catalog .stratide:is(:hover, :focus-within) .illustration > a { transform: translateY(-6px); }
 
     .detail picture img {
       transform-origin: right center;

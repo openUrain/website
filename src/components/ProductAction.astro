@@ -1,0 +1,9 @@
+---
+import { productPath, type Product } from '../data/products';
+
+interface Props { id: Product['id'] }
+const { id } = Astro.props;
+---
+{id === 'zibblu'
+  ? <a class="action" href={productPath(id) + '#download'}>Download Zibblu</a>
+  : <a class="action" href={productPath(id)}>Explore Stratide</a>}
