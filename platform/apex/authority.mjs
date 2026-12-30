@@ -12,16 +12,18 @@ const TOKEN='/oauth/v2/token', REVOKE='/oauth/v2/revoke';
 const CONSOLE_CALLBACK='https://console.openurain.com/auth/callback';
 const APEX_CALLBACK=apexOrigin+'/account/callback';
 const NATIVE_CALLBACK='http://127.0.0.1:18711/callback';
+const STRATIDE_WEB_CALLBACK='https://stratide.openurain.com/callback';
 const ZIBBLU_DESKTOP_CALLBACK='http://127.0.0.1:18712/callback';
 function nativeClients(env) {
   const clients=new Map();
-  const pairs=[[env.APEX_AUTHORITY_NATIVE_CLIENT_ID,NATIVE_CALLBACK],
-    [env.APEX_AUTHORITY_ZIBBLU_DESKTOP_CLIENT_ID,ZIBBLU_DESKTOP_CALLBACK]];
-  for(const [id,callback] of pairs){
+  const pairs=[[env.APEX_AUTHORITY_NATIVE_CLIENT_ID,[NATIVE_CALLBACK,STRATIDE_WEB_CALLBACK]],
+    [env.APEX_AUTHORITY_ZIBBLU_DESKTOP_CLIENT_ID,[ZIBBLU_DESKTOP_CALLBACK]]];
+  for(const [id,callbacks] of pairs){
     if(id===undefined||id==='')continue;
-    if(!/^[0-9]{1,24}$/.test(id)||id===env.APEX_AUTHORITY_WEB_CLIENT_ID||clients.has(id))
+    if(!/^[0-9]{1,24}$/.test(id)||id===env.APEX_AUTHORITY_WEB_CLIENT_ID||
+       id===env.APEX_AUTHORITY_CONSOLE_CLIENT_ID||clients.has(id))
       throw Error('invalid native authority client configuration');
-    clients.set(id,callback);
+    clients.set(id,callbacks);
   }
   return clients;
 }
@@ -121,7 +123,7 @@ function matchAuthorize(clientId,callback,env) {
   const clients=nativeClients(env);
   return /^[0-9]{1,24}$/.test(clientId||'') &&
     ((clientId===env.APEX_AUTHORITY_WEB_CLIENT_ID && callback===APEX_CALLBACK) ||
-     (clients.has(clientId) && clients.get(clientId)===callback));
+     clients.get(clientId)?.includes(callback));
 }
 // Console is a confidential Web app. Its token exchange stays on the private network.
 function consoleEnabled(env) {
@@ -152,7 +154,9 @@ function safeLocation(value,path,method,env) {
   if(url.username||url.password||url.hash)throw Error('location authority');
   if(isSocialRoute(path))return socialLocation(path,url,apexOrigin);
   const target=url.origin+url.pathname;
-  const nativeTarget=[...nativeClients(env).values()].includes(target);
+  // Do not normalize a different HTTPS authority, port or path into the registered redirect.
+  const nativeTarget=[...nativeClients(env).values()].some(callbacks=>callbacks.includes(target)) &&
+    (target!==STRATIDE_WEB_CALLBACK || (value.startsWith(STRATIDE_WEB_CALLBACK+'?')&&!value.includes('#')));
   const consoleTarget=target===CONSOLE_CALLBACK && value.startsWith(CONSOLE_CALLBACK+'?') && consoleEnabled(env);
   if(path===LOGIN+'/callback' && (consoleTarget||target===APEX_CALLBACK||nativeTarget)){
     url.search=filteredQuery(url,proofQuery);
@@ -178,14 +182,14 @@ function nativeBody(path,bytes,env) {
   try {
     const form=new URLSearchParams(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
     const client=form.get('client_id');
-    const callback=nativeClients(env).get(client);
-    if(!callback)return false;
+    const callbacks=nativeClients(env).get(client);
+    if(!callbacks)return false;
     const exact=names=>names.length===form.size&&names.every(k=>form.getAll(k).length===1&&
       Boolean(form.get(k))&&!/[\r\n\x00]/.test(form.get(k)));
     if(path===REVOKE)return exact(['client_id','token','token_type_hint'])&&
       ['access_token','refresh_token'].includes(form.get('token_type_hint'));
     if(form.get('grant_type')==='authorization_code')return exact(['client_id','grant_type','code','redirect_uri','code_verifier'])&&
-      form.get('redirect_uri')===callback&&/^[A-Za-z0-9._~-]{43,128}$/.test(form.get('code_verifier'));
+      callbacks.includes(form.get('redirect_uri'))&&/^[A-Za-z0-9._~-]{43,128}$/.test(form.get('code_verifier'));
     if(form.get('grant_type')==='refresh_token')return exact(['client_id','grant_type','refresh_token']);
     return false;
   }catch{return false;}
