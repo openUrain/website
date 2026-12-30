@@ -80,4 +80,6 @@ Pages 仅发布根目录的 `dist/`。以下 [Worker Routes](https://developers.
 
 Stratide 与 Zibblu 分别使用各自登记的客户端、PKCE S256 和本机回调端口 18711、18712。Stratide 请求产品与 Gateway 两个项目受众，Zibblu 增加 Gateway 授权。不得交换回调。Console 使用独立机密客户端和私网换票，公网换票路径拒绝 Console。
 
+Stratide Web 和桌面使用同一公共客户端。Web 仅登记 `https://stratide.openurain.com/callback`，桌面保留 `http://127.0.0.1:18711/callback`。授权请求、登录返回及换票分别核对固定地址，不接受通配符、端口别名或其他产品的客户端。Web 会话由 Stratide 服务保管。上线前同步核对签发方登记、Account 私网入口、Login V2 和换票转发，最后切换身份 Worker。回退时先恢复 Worker，再恢复私网服务与新增登记，保留原桌面登记。
+
 Account 和 Console 的访问令牌仍保持短期有效。刷新凭据由后端轮换并加密保存。新授权在签发方的绝对与闲置期限均为 3650 天。活跃时继续写入 Secure、HttpOnly 的 Cookie，最长 400 天。旧会话的上游截止时间可能更早。退出、撤销和账号停用仍有效。浏览器清理站点数据或设备长时间离线后可能需要重新登录。入口兼容旧的 30 天 Cookie，以允许先升级入口，再切换 BFF。

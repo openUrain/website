@@ -164,7 +164,8 @@ test('traced browser handoff and native grant/revoke use exact methods, paths an
   const zibClient='999',zibCallback='http://127.0.0.1:18712/callback';
   assert.equal((await forwardAuthority(req('/oauth/v2/authorize?'+params(zibClient,zibCallback)),env)).status,400);
   env.APEX_AUTHORITY_ZIBBLU_DESKTOP_CLIENT_ID=zibClient;
-  for(const [id,next] of [[wc,webCallback],[nc,nativeCallback],[zibClient,zibCallback]]){
+  const stratideWeb='https://stratide.openurain.com/callback';
+  for(const [id,next] of [[wc,webCallback],[nc,nativeCallback],[nc,stratideWeb],[zibClient,zibCallback]]){
     callback=next;
     const initial=await forwardAuthority(req('/oauth/v2/authorize?'+params(id,next),{headers:{cookie:'__Host-ou_csrf=synthetic'}}),env);
     assert.equal(initial.status,302);
@@ -179,6 +180,15 @@ test('traced browser handoff and native grant/revoke use exact methods, paths an
   assert.equal((await forwardAuthority(req('/oauth/v2/authorize?'+params(wc,nativeCallback)),env)).status,400);
   assert.equal((await forwardAuthority(req('/ui/v2/login/callback'),env)).status,400);
   const post=async(path,body)=>forwardAuthority(req(path,{method:'POST',body:new URLSearchParams(body),headers:{cookie:'__Host-ou_csrf=synthetic'}}),env);
+  const grant=(client_id,redirect_uri)=>({client_id,grant_type:'authorization_code',code:'synthetic',redirect_uri,code_verifier:'A'.repeat(43)});
+  for(const [id,uri] of [[zibClient,stratideWeb],[wc,stratideWeb],[nc,stratideWeb+'/'],
+        [nc,stratideWeb+'?extra=1'],[nc,stratideWeb.replace('https:','http:')],
+        [nc,stratideWeb.replace('.com/', '.com:443/')],[nc,stratideWeb.replace('.com/','.com.invalid/')]]){
+    assert.equal((await forwardAuthority(req('/oauth/v2/authorize?'+params(id,uri)),env)).status,400);
+    assert.equal((await post('/oauth/v2/token',grant(id,uri))).status,400);
+  }
+  assert.equal((await forwardAuthority(req('/oauth/v2/authorize?'+params(nc,stratideWeb)),
+    {...env,APEX_AUTHORITY_CONSOLE_CLIENT_ID:nc})).status,503);
   assert.equal((await post('/oauth/v2/token',{client_id:wc,grant_type:'refresh_token',refresh_token:'synthetic'})).status,400);
   assert.equal((await forwardAuthority(req('/oauth/v2/authorize?'+params(zibClient,nativeCallback)),env)).status,400);
   assert.equal((await forwardAuthority(req('/oauth/v2/authorize?'+params(zibClient,zibCallback)),
@@ -187,6 +197,12 @@ test('traced browser handoff and native grant/revoke use exact methods, paths an
   assert.equal(calls.length,before);
   assert.equal((await post('/oauth/v2/token',{client_id:zibClient,grant_type:'authorization_code',code:'synthetic',redirect_uri:zibCallback,code_verifier:'A'.repeat(43)})).status,200);
   assert.equal((await post('/oauth/v2/token',{client_id:nc,grant_type:'authorization_code',code:'synthetic',redirect_uri:nativeCallback,code_verifier:'A'.repeat(43)})).status,200);
+  assert.equal((await post('/oauth/v2/token',grant(nc,stratideWeb))).status,200);
+  for(callback of [stratideWeb.replace('.com/', '.com:443/'),stratideWeb.replace('.com/', '.com/x/../')]){
+    assert.equal((await forwardAuthority(req('/ui/v2/login/callback?ticket=synthetic',{
+      headers:{cookie:'__Host-ou_login_sid=session%3Atoken'}
+    }),env)).status,503);
+  }
   assert.equal((await post('/oauth/v2/token',{client_id:nc,grant_type:'refresh_token',refresh_token:'synthetic'})).status,200);
   assert.equal((await post('/oauth/v2/revoke',{client_id:nc,token:'synthetic',token_type_hint:'refresh_token'})).status,200);
 });
