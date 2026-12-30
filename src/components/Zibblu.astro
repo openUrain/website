@@ -17,7 +17,7 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
     </h1>
     <div class="lead">
       <p>Share files with friends and keep reading saved chats when your signal drops.</p>
-      <a class="action" href="#download">Download {name}</a>
+      <a class="action" href="#download">Download</a>
     </div>
     <div class="conversation">
       <ProductArtwork {artwork} />
@@ -26,7 +26,7 @@ const { name, icon, headline, artwork, release, hosting, security } = Astro.prop
 </section>
 
 <ProductNav {name} {icon} links={[
-  ['experience', 'Files'], ['private', 'Privacy'], ['self-host', 'Hosting'], ['download', 'Download'],
+  ['experience', 'Files'], ['private', 'Privacy'], ['self-host', 'Hosting'],
 ]} />
 
 <section class="container delivery" id="experience" tabindex="-1" aria-labelledby="files-title">

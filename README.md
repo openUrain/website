@@ -18,7 +18,7 @@ npm run preview
 
 Astro 将品牌首页 `/`、产品目录 `/products`、产品详情 `/products/zibblu`、`/products/stratide`，以及 404 和 sitemap 静态生成到 `dist/`。预览命令在构建后运行。默认构建同时生成带脚本哈希的 Pages 响应头。主站使用 [Account Worker Route](platform/apex/ROUTES.md) 处理认证，静态预览不提供真实登录。
 
-首页和产品目录通过 `ProductAction.astro` 共用产品入口。Stratide 的探索链接直达 `/products/stratide` 顶部，页面内的分区导航保留锚点。
+首页和产品目录通过 `ProductAction.astro` 共用产品入口。`Explore Zibblu` 和 `Explore Stratide` 使用无锚点链接，分别进入对应产品页顶部。仅 Zibblu 产品页首屏的 `Download` 按钮跳转到本页底部的 `#download` 下载区。
 
 ## Cloudflare Pages
 

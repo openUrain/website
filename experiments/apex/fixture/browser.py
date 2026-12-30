@@ -50,7 +50,7 @@ def enter(c,w):
     page.on('response',navigation)
     page.goto(site)
     expect(page.get_by_role('link', name='Explore Stratide')).to_be_visible()
-    expect(page.locator('a[href="/products/zibblu#download"]')).to_be_visible()
+    expect(page.get_by_role('link', name='Explore Zibblu')).to_be_visible()
     # A direct visit keeps a keyboard-accessible native fallback.
     page.goto(site+'/account')
     expect(page.get_by_role('button',name='登录 openUrain')).to_be_visible()
@@ -87,10 +87,33 @@ def enter(c,w):
     snap(page,'profile-'+str(w))
     assert receipts==['/account/login']
     return page,hops,receipts,issues
+def check_explore(page,name,section):
+    product='/products/'+name.lower()
+    for path in ['/', '/products']:
+        page.goto(site+path)
+        explore=page.get_by_role('link',name='Explore '+name,exact=True)
+        expect(explore).to_have_attribute('href',product)
+        expect(page.locator('a[href$="#download"]')).to_have_count(0)
+        for visit in range(2):
+            explore.click()
+            expect(page).to_have_url(site+product)
+            check_layout(page)
+            assert page.evaluate('scrollY')==0
+            if visit==0:
+                page.locator(section).scroll_into_view_if_needed()
+                assert page.evaluate('scrollY')>0
+                page.go_back()
+
 def check_product_pages(c,w):
     page=c.new_page()
-    page.goto(site+'/products/zibblu')
+    check_explore(page,'Zibblu','#download')
+    expect(page.locator('a[href$="#download"]')).to_have_count(1)
+    download=page.locator('#main').get_by_role('link',name='Download',exact=True)
+    expect(download).to_have_attribute('href','#download')
+    download.click()
+    expect(page).to_have_url(site+'/products/zibblu#download')
     release=page.locator('#download')
+    expect(release.get_by_role('heading')).to_be_in_viewport()
     for platform,version in [('Windows','0.1.20'),('Linux','0.1.16'),('Android','0.1.16'),('iOS','0.1.16')]:
         row=release.get_by_role('listitem').filter(has_text=platform)
         expect(row).to_contain_text('v'+version)
@@ -99,19 +122,7 @@ def check_product_pages(c,w):
     for suffix in ('v0.1.20/SHA256SUMS','v0.1.16/SHA256SUMS'):
         expect(release.locator('a[href$="'+suffix+'"]')).to_have_count(1)
     check_layout(page)
-    for path in ['/', '/products']:
-        page.goto(site+path)
-        explore=page.get_by_role('link',name='Explore Stratide',exact=True)
-        expect(explore).to_have_attribute('href','/products/stratide')
-        for visit in range(2):
-            explore.click()
-            expect(page).to_have_url(site+'/products/stratide')
-            check_layout(page)
-            assert page.evaluate('scrollY')==0
-            if visit==0:
-                page.locator('#research').scroll_into_view_if_needed()
-                assert page.evaluate('scrollY')>0
-                page.go_back()
+    check_explore(page,'Stratide','#research')
     windows=page.get_by_role('link',name='Download for Windows')
     web=page.get_by_role('link',name='Web Dashboard',exact=True)
     expect(windows).to_have_attribute('href','https://github.com/openUrain/Stratide/releases/download/v0.4.0/Stratide-Setup-0.4.0-x64.exe')
